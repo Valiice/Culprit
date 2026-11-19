@@ -2,6 +2,7 @@
 
 [![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/Valiice/Culprit/total?style=flat-square&color=blue)](https://github.com/Valiice/Culprit/releases)
 [![GitHub Release](https://img.shields.io/github/v/release/Valiice/Culprit?include_prereleases&style=flat-square&color=green)](https://github.com/Valiice/Culprit/releases/latest)
+[![GitHub License](https://img.shields.io/github/license/Valiice/Culprit?style=flat-square&color=orange)](LICENSE.md)
 [![GitHub Issues](https://img.shields.io/github/issues/Valiice/Culprit?style=flat-square)](https://github.com/Valiice/Culprit/issues)
 [![Download Latest Zip](https://img.shields.io/badge/Download-Latest%20Zip-blue?style=flat-square)](https://github.com/Valiice/Culprit/releases/latest/download/Culprit.zip)
 
@@ -60,3 +61,9 @@ Turning on Dalamud's update-time tracking has one side effect on other plugins: 
 ## Privacy
 
 Nothing leaves your machine. Culprit reads other plugins' timing numbers and error messages, never their data.
+
+## License & Copyright
+
+Copyright © 2026 Valiice
+
+Culprit is licensed under the GNU Affero General Public License v3.0; see [LICENSE](LICENSE.md) for details. You are free to use, modify, and redistribute the source code, provided derivative works keep the same license, credit this project with a link back to [https://github.com/Valiice/Culprit](https://github.com/Valiice/Culprit), and retain this copyright notice.
