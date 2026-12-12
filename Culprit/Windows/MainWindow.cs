@@ -10,11 +10,10 @@ internal sealed class MainWindow : Window
     private readonly IncidentsTab incidentsTab;
     private readonly SettingsTab settingsTab;
 
-    public MainWindow(Configuration config, Sampler sampler, Roster roster)
+    public MainWindow(Configuration config, Sampler sampler, Roster roster, ReportBuilder reports, DevLoop devLoop)
         : base("Culprit###CulpritMain")
     {
-        this.ReportBuilder = new ReportBuilder(config, sampler, roster);
-        this.liveTab = new LiveTab(config, sampler, roster, this.ReportBuilder);
+        this.liveTab = new LiveTab(config, sampler, roster, reports);
         this.incidentsTab = new IncidentsTab(sampler, roster);
         this.settingsTab = new SettingsTab(config, sampler, roster);
         this.SizeConstraints = new WindowSizeConstraints
@@ -22,8 +21,6 @@ internal sealed class MainWindow : Window
             MinimumSize = new Vector2(640, 400),
         };
     }
-
-    public ReportBuilder ReportBuilder { get; }
 
     public override void Draw()
     {

@@ -164,7 +164,7 @@ internal sealed class SettingsTab
             changed = true;
         }
 
-        Tooltip($"Writes long frames, incidents, toast decisions and Dalamud hitch warnings to\n{DebugTrace.FilePath}\nfor debugging Culprit itself.");
+        Tooltip($"Writes long frames, incidents, toast decisions and Dalamud hitch warnings to\n{Diagnostics.TracePath}\nfor debugging Culprit itself.");
 
         ImGui.Spacing();
         ImGui.TextUnformatted("Ignored plugins");

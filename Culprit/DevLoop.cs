@@ -1,0 +1,205 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using Culprit.Core.DevLoop;
+using Dalamud.Plugin.Services;
+
+namespace Culprit;
+
+internal sealed class DevLoop : IDisposable
+{
+    private const string CommandFile = "commands.txt";
+    private const int ReadAttempts = 5;
+    private const int ReadRetryDelayMs = 50;
+    private static readonly TimeSpan SnapshotInterval = TimeSpan.FromSeconds(60);
+
+    private readonly Configuration config;
+    private readonly Sampler sampler;
+    private readonly ReportBuilder reports;
+    private readonly Roster roster;
+    private readonly ConcurrentQueue<string> pending = new();
+    private FileSystemWatcher? watcher;
+    private DateTime nextSnapshot;
+
+    public DevLoop(Configuration config, Sampler sampler, ReportBuilder reports, Roster roster)
+    {
+        this.config = config;
+        this.sampler = sampler;
+        this.reports = reports;
+        this.roster = roster;
+    }
+
+    public bool Enabled => this.watcher is not null;
+
+    public void SetEnabled(bool on)
+    {
+        if (on == this.Enabled)
+        {
+            return;
+        }
+
+        if (!on)
+        {
+            this.Dispose();
+            Diagnostics.Event("DEV off");
+            return;
+        }
+
+        var directory = Services.PluginInterface.ConfigDirectory.FullName;
+        Directory.CreateDirectory(directory);
+        this.watcher = new FileSystemWatcher(directory, CommandFile);
+        this.watcher.Created += this.OnFileEvent;
+        this.watcher.Changed += this.OnFileEvent;
+        this.watcher.EnableRaisingEvents = true;
+        this.sampler.CollectFrameTimes = true;
+        Services.Framework.Update += this.OnUpdate;
+        Diagnostics.Event($"DEV on, watching {Path.Combine(directory, CommandFile)}");
+
+        // A command file written while Culprit was unloaded is picked up now.
+        this.ReadCommands(Path.Combine(directory, CommandFile));
+        this.nextSnapshot = DateTime.MinValue;
+    }
+
+    public void Dispose()
+    {
+        if (this.watcher is not { } w)
+        {
+            return;
+        }
+
+        Services.Framework.Update -= this.OnUpdate;
+        this.sampler.CollectFrameTimes = false;
+        w.EnableRaisingEvents = false;
+        w.Created -= this.OnFileEvent;
+        w.Changed -= this.OnFileEvent;
+        w.Dispose();
+        this.watcher = null;
+    }
+
+    private void OnFileEvent(object sender, FileSystemEventArgs e) => this.ReadCommands(e.FullPath);
+
+    private void ReadCommands(string path)
+    {
+        for (var attempt = 1; attempt <= ReadAttempts; attempt++)
+        {
+            try
+            {
+                var text = File.ReadAllText(path);
+                File.Delete(path);
+                foreach (var line in DevCommandParser.Lines(text))
+                {
+                    this.pending.Enqueue(line);
+                }
+
+                return;
+            }
+            catch (FileNotFoundException)
+            {
+                return;
+            }
+            catch (IOException) when (attempt < ReadAttempts)
+            {
+                Thread.Sleep(ReadRetryDelayMs);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Diagnostics.Event($"CMD error read: {e.Message}");
+                return;
+            }
+        }
+    }
+
+    private void OnUpdate(IFramework framework)
+    {
+        while (this.pending.TryDequeue(out var line))
+        {
+            try
+            {
+                var result = this.Apply(DevCommandParser.Parse(line));
+                Diagnostics.Event(result.Length == 0 ? $"CMD ok {line}" : $"CMD ok {line} -> {result}");
+            }
+            catch (Exception e)
+            {
+                Diagnostics.Event($"CMD error {line}: {e.Message}");
+            }
+        }
+
+        var now = DateTime.UtcNow;
+        if (now >= this.nextSnapshot)
+        {
+            this.nextSnapshot = now + SnapshotInterval;
+            this.WriteSnapshot(now);
+        }
+    }
+
+    private string Apply(DevCommand command)
+    {
+        switch (command.Kind)
+        {
+            case DevCommandKind.Snapshot:
+                this.WriteSnapshot(DateTime.UtcNow);
+                return Snapshot.FilePath;
+            case DevCommandKind.Mark:
+                Diagnostics.Event($"MARK {command.Argument}");
+                return string.Empty;
+            case DevCommandKind.Set:
+                return this.Set(command.Argument, command.Value);
+            case DevCommandKind.Pause:
+                this.sampler.Paused = true;
+                return string.Empty;
+            case DevCommandKind.Resume:
+                this.sampler.Paused = false;
+                return string.Empty;
+            case DevCommandKind.Reset:
+                this.sampler.Reset();
+                return string.Empty;
+            case DevCommandKind.Report:
+                return this.reports.Save();
+            case DevCommandKind.TraceFrames:
+                this.sampler.TraceAllFrames = command.Argument == "all";
+                return string.Empty;
+            default:
+                throw new InvalidOperationException($"no handler for {command.Kind}");
+        }
+    }
+
+    private string Set(string key, double value)
+    {
+        var c = this.config;
+        switch (key)
+        {
+            case "stall": c.StallMs = value; break;
+            case "sustained": c.SustainedMs = value; break;
+            case "sustained-window": c.SustainedWindowSeconds = value; break;
+            case "errors": c.ErrorCount = (int)Math.Round(value); break;
+            case "error-window": c.ErrorWindowSeconds = value; break;
+            case "frame": c.UnattributedMs = value; break;
+            case "cooldown": c.CooldownMinutes = value; break;
+            case "repeat-window": c.RepeatWindowMinutes = value; break;
+            default: throw new InvalidOperationException($"no setting {key}");
+        }
+
+        c.Clamp();
+        c.Save();
+        this.sampler.ApplyConfig();
+        return string.Create(CultureInfo.InvariantCulture, $"{this.sampler.Engine.Thresholds} {this.sampler.Policy.Settings}");
+    }
+
+    private void WriteSnapshot(DateTime now)
+    {
+        var s = this.sampler;
+        Snapshot.Write(new Snapshot.Data(
+            now,
+            typeof(DevLoop).Assembly.GetName().Version?.ToString() ?? "?",
+            s.ProbeStatuses.Select(p => new Snapshot.Probe(p.Name, p.Available, p.Reason)).ToList(),
+            s.Engine.Thresholds,
+            s.Policy.Settings,
+            s.Engine.Suppressed,
+            s.Paused,
+            s.FrameTimes.SummarizeAndReset(),
+            this.reports.Rows(),
+            s.UnattributedHandlers.Order(StringComparer.Ordinal).ToList(),
+            this.roster.HandlerMap.AmbiguousKeys.Order(StringComparer.Ordinal).ToList(),
+            s.GcGen2Collections,
+            s.GcTotalPauseMs));
+    }
+}

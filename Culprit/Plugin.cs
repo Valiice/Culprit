@@ -17,12 +17,16 @@ public sealed class Plugin : IDalamudPlugin
     private readonly UpdateStatsProbe? updateProbe;
     private readonly LogProbe? logProbe;
     private readonly Sampler? sampler;
+    private readonly ReportBuilder? reports;
+    private readonly DevLoop? devLoop;
     private readonly MainWindow? mainWindow;
 
     public Plugin(IDalamudPluginInterface pluginInterface)
     {
         pluginInterface.Create<Services>();
         this.config = Configuration.Load(pluginInterface);
+        this.config.DeveloperMode &= pluginInterface.IsDev;
+        Diagnostics.Start(this.config.DebugTrace || this.config.DeveloperMode);
 
         // Dalamud never calls Dispose on a plugin whose ctor threw, so tear down ourselves.
         try
@@ -36,7 +40,11 @@ public sealed class Plugin : IDalamudPlugin
             var notifier = new Notifier();
             this.sampler = new Sampler(this.config, this.roster, this.drawProbe, this.updateProbe, this.logProbe, notifier);
 
-            this.mainWindow = new MainWindow(this.config, this.sampler, this.roster);
+            this.reports = new ReportBuilder(this.config, this.sampler, this.roster);
+            this.devLoop = new DevLoop(this.config, this.sampler, this.reports, this.roster);
+            this.devLoop.SetEnabled(this.config.DeveloperMode);
+
+            this.mainWindow = new MainWindow(this.config, this.sampler, this.roster, this.reports, this.devLoop);
             this.windowSystem.AddWindow(this.mainWindow);
 
             pluginInterface.UiBuilder.Draw += this.windowSystem.Draw;
@@ -89,6 +97,7 @@ public sealed class Plugin : IDalamudPlugin
 
         // Reverse construction order: the sampler stops ticking before the probes it reads are
         // disposed, and the probes restore Dalamud's stats switches last of all.
+        Guard(() => this.devLoop?.Dispose(), "developer loop");
         Guard(() => this.sampler?.Dispose(), "sampler");
         Guard(() => this.logProbe?.Dispose(), "log probe");
         Guard(() => this.updateProbe?.Dispose(), "update stats probe");
@@ -140,14 +149,14 @@ public sealed class Plugin : IDalamudPlugin
 
     private void SaveReport()
     {
-        if (this.mainWindow is null)
+        if (this.reports is null)
         {
             return;
         }
 
         try
         {
-            var path = this.mainWindow.ReportBuilder.Save();
+            var path = this.reports.Save();
             Services.ChatGui.Print($"[Culprit] Report saved to {path}");
         }
         catch (Exception e)
