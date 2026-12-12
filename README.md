@@ -36,7 +36,7 @@ The window is one card. The Live view shows each plugin's latest and longest dra
 
 A plugin that keeps misbehaving is reported less and less often, doubling the gap each time up to an hour, so a permanently broken plugin does not spam you.
 
-By default a plugin must stall or drain twice within 10 minutes before Culprit shows a toast, so a one-off cost like a plugin opening a window for the first time stays quiet; the Incidents tab still records every occurrence.
+By default a plugin must stall or drain twice within 10 minutes before Culprit shows a toast, so a one-off cost like a plugin opening a window for the first time stays quiet; the Incidents view still records every occurrence.
 
 Culprit stays quiet while zoning, in cutscenes, and for 5 seconds after any plugin loads or unloads, and for 5 seconds after a zone change finishes.
 
@@ -44,7 +44,7 @@ Culprit stays quiet while zoning, in cutscenes, and for 5 seconds after any plug
 
 Dalamud already times every plugin's draw and update callbacks for its own Plugin Statistics window (`/xlstats`), but that tracking is off by default and has no alerts or history. Culprit turns it on, reads those numbers each frame, and applies the rules above. It also listens to Dalamud's log stream to count errors per plugin.
 
-Those counters are Dalamud internals, not public API. If a Dalamud update changes them, the Live tab shows which signal became unavailable and Culprit keeps running with what is left.
+Those counters are Dalamud internals, not public API. If a Dalamud update changes them, the window shows a red pill for the signal that became unavailable and Culprit keeps running with what is left.
 
 Update handlers are matched to plugins through Dalamud's own subscription lists, which also covers static handlers and shared libraries, and Dalamud's internal handlers appear as "Dalamud (internal)". That row sums Dalamud's own per-frame work, which includes callbacks plugins register through Dalamud events, so a toast on it can mean a plugin callback that Dalamud invoked directly.
 
@@ -56,7 +56,7 @@ Turning on Dalamud's update-time tracking has one side effect on other plugins: 
 - Memory use cannot be attributed to a plugin and is not tracked.
 - Incidents are kept in memory only and are gone after a restart.
 - Because it reads Dalamud internals, Culprit is not eligible for the official plugin repository.
-- If you untick the tracking boxes in /xlstats, Culprit stops receiving draw or update times and says so on the Live tab.
+- If you untick the tracking boxes in /xlstats, Culprit stops receiving draw or update times and says so with a pill in the window.
 
 ## Privacy
 
