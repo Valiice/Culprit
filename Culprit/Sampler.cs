@@ -202,6 +202,8 @@ internal sealed class Sampler : IDisposable
             this.rosterRebuildMs = Stopwatch.GetElapsedTime(rebuildStarted).TotalMilliseconds;
         }
 
+        this.roster.AdoptBuiltIndex();
+
         if (this.roster.ShouldRefreshHandlerMap(now))
         {
             var mapStarted = Stopwatch.GetTimestamp();

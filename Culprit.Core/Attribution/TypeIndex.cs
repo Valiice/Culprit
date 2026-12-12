@@ -10,8 +10,8 @@ public sealed class TypeIndex
 {
     private const int MaxNamedOwners = 3;
 
-    private readonly Dictionary<string, string> map = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, SortedSet<string>> ambiguous = new(StringComparer.Ordinal);
+    private Dictionary<string, string> map = new(StringComparer.Ordinal);
+    private Dictionary<string, SortedSet<string>> ambiguous = new(StringComparer.Ordinal);
 
     public int Count => this.map.Count;
 
@@ -36,6 +36,12 @@ public sealed class TypeIndex
         }
 
         this.map[typeFullName] = internalName;
+    }
+
+    public void ReplaceWith(TypeIndex built)
+    {
+        this.map = built.map;
+        this.ambiguous = built.ambiguous;
     }
 
     public void Clear()

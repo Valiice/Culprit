@@ -57,6 +57,24 @@ public class AttributionTests
     }
 
     [Fact]
+    public void TypeIndex_ReplaceWith_TakesTheBuiltIndexWhole()
+    {
+        var live = new TypeIndex();
+        live.Add("Old.Type", "Old");
+        var built = new TypeIndex();
+        built.Add("New.Type", "New");
+        built.Add("Shared.Type", "A");
+        built.Add("Shared.Type", "B");
+
+        live.ReplaceWith(built);
+
+        Assert.Null(live.ResolveType("Old.Type"));
+        Assert.Equal("New", live.ResolveType("New.Type"));
+        Assert.Equal("A or B", live.Owner("Shared.Type"));
+        Assert.Equal(1, live.Count);
+    }
+
+    [Fact]
     public void TypeIndex_Clear_ForgetsEverything()
     {
         var index = new TypeIndex();

@@ -11,16 +11,12 @@ public sealed record PluginInfo(string InternalName, string DisplayName, bool Is
 
 /// <summary>
 /// The current plugin set from the public API, plus a type-name index built by reflection over
-/// each loaded plugin's assembly so update-handler keys can be mapped back to a plugin. The
-/// index is incremental: the constructor kicks off a full build on a background thread (so the
-/// game does not stall on startup), and once that lands, Rebuild() only reflects over plugins
-/// that are not indexed yet or whose assembly changed (a dev plugin reload gets a new
-/// ModuleVersionId even though the internal name is unchanged), removing entries for plugins
-/// that unloaded. Until the background build lands, Rebuild() only refreshes the plugin list and
-/// leaves the type index alone, so every plugin does not look "new" and force a full scan on the
-/// framework thread. Dalamud can raise ActivePluginsChanged on a thread-pool thread, so the
-/// handler only sets a dirty flag; the sampler rebuilds on the framework thread via Rebuild() and
-/// ConsumeDirty().
+/// each loaded plugin's assembly so update-handler keys can be mapped back to a plugin. The index
+/// is built on a background thread, at startup and after every plugin change, and only reflects
+/// over plugins that are new or whose assembly changed (a dev plugin reload gets a new
+/// ModuleVersionId). The sampler swaps a finished index in on the framework thread through
+/// AdoptBuiltIndex(). Dalamud can raise ActivePluginsChanged on a thread-pool thread, so the
+/// handler only sets a dirty flag that the sampler consumes on the framework thread.
 /// </summary>
 internal sealed class Roster : IDisposable
 {
@@ -35,7 +31,9 @@ internal sealed class Roster : IDisposable
     private readonly Dictionary<string, (Guid Mvid, List<string> Names)> typeNamesByPlugin = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource cts = new();
     private readonly Members? delegateMembers;
-    private volatile Dictionary<string, (Guid Mvid, List<string> Names)>? pendingInitial;
+    private Task indexBuild = Task.CompletedTask;
+    private TypeIndex? builtIndex;
+    private int indexBuildQueued;
     private int dirty;
     private DateTime lastHandlerMapRefresh = DateTime.MinValue;
     private bool handlerMapFailureLogged;
@@ -69,48 +67,7 @@ internal sealed class Roster : IDisposable
         }
 
         this.Indexing = true;
-        var token = this.cts.Token;
-        Task.Run(() =>
-        {
-            try
-            {
-                var initial = new Dictionary<string, (Guid, List<string>)>(StringComparer.Ordinal);
-                foreach (var (name, assembly) in this.LoadedPluginAssemblies())
-                {
-                    if (token.IsCancellationRequested)
-                    {
-                        return;
-                    }
-
-                    initial[name] = (assembly.ManifestModule.ModuleVersionId, TypeNames(assembly));
-                }
-
-                if (token.IsCancellationRequested)
-                {
-                    return;
-                }
-
-                this.pendingInitial = initial;
-            }
-            catch (Exception e)
-            {
-                if (token.IsCancellationRequested)
-                {
-                    return;
-                }
-
-                Services.Log.Warning(e, "Culprit could not build the initial type index; update handlers will be unattributed");
-                this.AttributionStatus = ProbeStatus.Failed("Attribution", e);
-                this.Indexing = false;
-            }
-            finally
-            {
-                if (!token.IsCancellationRequested)
-                {
-                    Interlocked.Exchange(ref this.dirty, 1);
-                }
-            }
-        });
+        this.QueueIndexBuild();
     }
 
     public IReadOnlyDictionary<string, PluginInfo> Plugins => this.plugins;
@@ -152,39 +109,44 @@ internal sealed class Roster : IDisposable
     public void Rebuild()
     {
         this.RebuildPluginList();
+        this.RefreshHandlerMap();
+        this.QueueIndexBuild();
+    }
 
-        if (this.pendingInitial is { } initial)
+    public void AdoptBuiltIndex()
+    {
+        if (Interlocked.Exchange(ref this.builtIndex, null) is { } built)
         {
-            this.typeNamesByPlugin.Clear();
-            foreach (var (name, entry) in initial)
-            {
-                this.typeNamesByPlugin[name] = entry;
-            }
-
-            this.pendingInitial = null;
+            this.TypeIndex.ReplaceWith(built);
             this.Indexing = false;
         }
+    }
 
-        // The handler map does not depend on the type index, so it refreshes even while the
-        // background type-index build has not landed yet.
-        this.RefreshHandlerMap();
-
-        if (this.Indexing)
+    private void QueueIndexBuild()
+    {
+        if (Interlocked.Exchange(ref this.indexBuildQueued, 1) == 1)
         {
-            // The background build has not landed yet: the cache is still empty, so every loaded
-            // plugin would look "new" and force a full GetTypes() scan on the framework thread,
-            // which is exactly the stall this incremental index exists to avoid. Wait for it; the
-            // reconcile below will pick up anything that loaded in the meantime once it lands.
             return;
         }
 
+        var token = this.cts.Token;
+        this.indexBuild = this.indexBuild.ContinueWith(_ => this.BuildIndex(token), token, TaskContinuationOptions.None, TaskScheduler.Default);
+    }
+
+    private void BuildIndex(CancellationToken token)
+    {
+        Interlocked.Exchange(ref this.indexBuildQueued, 0);
         try
         {
-            var loaded = this.LoadedPluginAssemblies();
-            var loadedNames = new HashSet<string>(loaded.Select(p => p.Name), StringComparer.Ordinal);
-
-            foreach (var (name, assembly) in loaded)
+            var loadedNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (name, assembly) in this.LoadedPluginAssemblies())
             {
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                loadedNames.Add(name);
                 var mvid = assembly.ManifestModule.ModuleVersionId;
                 if (!this.typeNamesByPlugin.TryGetValue(name, out var cached) || cached.Mvid != mvid)
                 {
@@ -197,21 +159,23 @@ internal sealed class Roster : IDisposable
                 this.typeNamesByPlugin.Remove(name);
             }
 
-            this.TypeIndex.Clear();
+            var index = new TypeIndex();
             foreach (var (name, entry) in this.typeNamesByPlugin)
             {
                 foreach (var typeName in entry.Names)
                 {
-                    this.TypeIndex.Add(typeName, name);
+                    index.Add(typeName, name);
                 }
             }
 
             this.AttributionStatus = ProbeStatus.Ok("Attribution");
+            Volatile.Write(ref this.builtIndex, index);
         }
-        catch (Exception e)
+        catch (Exception e) when (!token.IsCancellationRequested)
         {
             Services.Log.Warning(e, "Culprit could not build the type index; update handlers will be unattributed");
             this.AttributionStatus = ProbeStatus.Failed("Attribution", e);
+            this.Indexing = false;
         }
     }
 
