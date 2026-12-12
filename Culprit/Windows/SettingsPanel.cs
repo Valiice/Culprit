@@ -186,7 +186,7 @@ internal sealed class SettingsPanel
                 changed = true;
             }
 
-            Tooltip("Writes snapshot.json and reads commands.txt in the config folder so Claude can analyse and steer Culprit.");
+            Tooltip("Writes snapshot.json and reads commands.txt in the config folder so an external tool can read state and send commands.");
         }
 
         ImGui.Spacing();

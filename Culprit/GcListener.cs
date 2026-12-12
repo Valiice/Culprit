@@ -9,6 +9,7 @@ internal sealed class GcListener : EventListener
     private const string RuntimeSource = "Microsoft-Windows-DotNETRuntime";
     private const EventKeywords GcKeyword = (EventKeywords)0x1;
     private const int TopTypes = 6;
+    private const int InducedReason = 1;
 
     private static readonly string[] GcTypes = ["NonConcurrent", "Background", "Foreground"];
 
@@ -78,7 +79,7 @@ internal sealed class GcListener : EventListener
         int gen0;
         lock (this.gate)
         {
-            if (depth == 0 && reason != 1)
+            if (depth == 0 && reason != InducedReason)
             {
                 this.gen0Since++;
                 return;

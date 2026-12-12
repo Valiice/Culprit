@@ -11,7 +11,7 @@ internal sealed class LiveView
     private const double QuietAverageMs = 1.0;
     private const ImGuiTableColumnFlags NumberColumn = ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.PreferSortDescending;
 
-    private static readonly Column[] Columns =
+    private static readonly TableColumn<ReportPluginRow>[] Columns =
     [
         new("Plugin", 2.5f, ImGuiTableColumnFlags.WidthStretch, (a, b) => string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase)),
         new("Draw last", 1f, NumberColumn, By(r => r.LastDrawMs)),
@@ -145,12 +145,7 @@ internal sealed class LiveView
         }
 
         ImGui.TableSetupScrollFreeze(0, 1);
-        foreach (var column in Columns)
-        {
-            ImGui.TableSetupColumn(column.Name, column.Flags, column.Weight);
-        }
-
-        ImGui.TableHeadersRow();
+        TableColumn<ReportPluginRow>.SetupAll(Columns);
 
         var sortSpecs = ImGui.TableGetSortSpecs();
         if (sortSpecs.SpecsDirty)
@@ -247,8 +242,6 @@ internal sealed class LiveView
         ImGui.TableNextColumn();
         ImGui.TextColored(value == 0 ? Theme.Muted : Theme.Amber, text);
     }
-
-    private sealed record Column(string Name, float Weight, ImGuiTableColumnFlags Flags, Comparison<ReportPluginRow>? Compare);
 
     private sealed class Row(ReportPluginRow data)
     {

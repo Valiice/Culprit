@@ -23,8 +23,9 @@ public sealed class Engine
     /// <summary>Prefix of the Detail on a GC-heavy UnattributedStall incident; shared with ToastFormatter.</summary>
     public const string GcPauseDetailPrefix = "GC pause";
 
-    /// <summary>Prefix of the Detail on a long-frame UnattributedStall that lists plugin costs; shared with ToastFormatter.</summary>
     public const string PluginsDetailPrefix = "Plugins";
+    private const double NamedContributorMs = 0.5;
+    private const int NamedContributors = 3;
 
     private static readonly IReadOnlyList<Incident> NoIncidents = [];
 
@@ -146,11 +147,6 @@ public sealed class Engine
         return incidents ?? NoIncidents;
     }
 
-    /// <summary>
-    /// What the measured plugins cost in a long frame nobody stalled in: their total and the top
-    /// three, e.g. "Plugins 62 ms: Foo 30, Bar 20, Baz 12". A total far below the frame time means
-    /// the time went somewhere Dalamud does not measure (game, hooks, GPU). "Frame" when nothing was measured.
-    /// </summary>
     private string ContributorsDetail(FrameSample sample)
     {
         var c = CultureInfo.InvariantCulture;
@@ -160,14 +156,14 @@ public sealed class Engine
             .OrderByDescending(p => p.Ms)
             .ToList();
         var total = costs.Sum(p => p.Ms);
-        if (total < 0.5)
+        if (total < NamedContributorMs)
         {
             return "Frame";
         }
 
-        var top = costs.Take(3).Where(p => p.Ms >= 0.5).Select(p => string.Format(c, "{0} {1:0}", p.InternalName, p.Ms)).ToList();
+        var top = costs.Take(NamedContributors).Where(p => p.Ms >= NamedContributorMs).Select(p => string.Format(c, "{0} {1:0}", p.InternalName, p.Ms)).ToList();
         return top.Count == 0
-            ? string.Format(c, "{0} {1:0} ms, none over 0.5 ms", PluginsDetailPrefix, total)
+            ? string.Format(c, "{0} {1:0} ms, none over {2} ms", PluginsDetailPrefix, total, NamedContributorMs)
             : string.Format(c, "{0} {1:0} ms: {2}", PluginsDetailPrefix, total, string.Join(", ", top));
     }
 

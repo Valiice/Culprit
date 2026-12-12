@@ -14,13 +14,32 @@ public enum DevCommandKind
     TraceFrames,
 }
 
-public sealed record DevCommand(DevCommandKind Kind, string Argument = "", double Value = 0);
+public enum DevSetting
+{
+    Stall,
+    Sustained,
+    SustainedWindow,
+    Errors,
+    ErrorWindow,
+    Frame,
+    Cooldown,
+    RepeatWindow,
+}
+
+public sealed record DevCommand(DevCommandKind Kind, string Argument = "", double Value = 0, DevSetting Setting = default);
 
 public static class DevCommandParser
 {
-    public static readonly IReadOnlySet<string> SettingKeys = new HashSet<string>(StringComparer.Ordinal)
+    public static readonly IReadOnlyDictionary<string, DevSetting> SettingNames = new Dictionary<string, DevSetting>(StringComparer.Ordinal)
     {
-        "stall", "sustained", "sustained-window", "errors", "error-window", "frame", "cooldown", "repeat-window",
+        ["stall"] = DevSetting.Stall,
+        ["sustained"] = DevSetting.Sustained,
+        ["sustained-window"] = DevSetting.SustainedWindow,
+        ["errors"] = DevSetting.Errors,
+        ["error-window"] = DevSetting.ErrorWindow,
+        ["frame"] = DevSetting.Frame,
+        ["cooldown"] = DevSetting.Cooldown,
+        ["repeat-window"] = DevSetting.RepeatWindow,
     };
 
     public static IReadOnlyList<string> Lines(string fileText) =>
@@ -56,9 +75,9 @@ public static class DevCommandParser
             throw new FormatException("expected: set <setting> <number>");
         }
 
-        if (!SettingKeys.Contains(parts[0]))
+        if (!SettingNames.TryGetValue(parts[0], out var setting))
         {
-            throw new FormatException($"unknown setting '{parts[0]}', known: {string.Join(", ", SettingKeys)}");
+            throw new FormatException($"unknown setting '{parts[0]}', known: {string.Join(", ", SettingNames.Keys)}");
         }
 
         if (!double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || !double.IsFinite(value))
@@ -66,15 +85,15 @@ public static class DevCommandParser
             throw new FormatException($"'{parts[1]}' is not a number");
         }
 
-        return new DevCommand(DevCommandKind.Set, parts[0], value);
+        return new DevCommand(DevCommandKind.Set, Value: value, Setting: setting);
     }
 
     private static DevCommand ParseTrace(string rest)
     {
         var parts = rest.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts is not ["frames", "all" or "long"])
+        if (parts is not ["frames", "slow" or "spikes"])
         {
-            throw new FormatException("expected: trace frames all|long");
+            throw new FormatException("expected: trace frames slow|spikes");
         }
 
         return new DevCommand(DevCommandKind.TraceFrames, parts[1]);

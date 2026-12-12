@@ -4,6 +4,7 @@ using Culprit.Core;
 using Culprit.Core.Alerting;
 using Culprit.Core.Attribution;
 using Culprit.Core.Detection;
+using Culprit.Core.Gc;
 using Culprit.Core.Models;
 using Culprit.Core.Sampling;
 using Culprit.Probes;
@@ -23,6 +24,8 @@ namespace Culprit;
 internal sealed class Sampler : IDisposable
 {
     private const int MaxUnattributedHandlers = 200;
+    private const int TracedPlugins = 8;
+    private const int TracedUnresolvedHandlers = 5;
 
     private static readonly ConditionFlag[] SuppressingFlags =
     [
@@ -45,7 +48,7 @@ internal sealed class Sampler : IDisposable
     private readonly HashSet<string> unattributedHandlers = new(StringComparer.Ordinal);
     private readonly List<(string Key, double Ms)> unresolvedTimings = [];
     private readonly List<PluginTiming> pluginTimings = [];
-    private double averageFrameMs;
+    private readonly FrameBaseline frameBaseline = new();
     private double lastTickMs;
     private bool lastSuppressed;
     private bool traceWasOn;
@@ -113,7 +116,7 @@ internal sealed class Sampler : IDisposable
         }
     }
 
-    public bool TraceAllFrames { get; set; }
+    public bool TraceSlowFrames { get; set; }
 
     public bool CollectFrameTimes { get; set; }
 
@@ -269,12 +272,10 @@ internal sealed class Sampler : IDisposable
 
     private void TraceFrame(DateTime now, double frameMs, double gcPauseMs, long mainThreadBytes, int incidentCount)
     {
-        var average = this.averageFrameMs;
-
-        // Spikes are clamped so one long frame does not raise the baseline and hide the next.
-        this.averageFrameMs = average == 0 ? frameMs : average + ((Math.Min(frameMs, average * 2) - average) * 0.05);
-
-        if (!Diagnostics.Enabled || (incidentCount == 0 && (frameMs <= 20 || (!this.TraceAllFrames && frameMs <= average * 2))))
+        var average = this.frameBaseline.AverageMs;
+        var worthTracing = incidentCount > 0 || this.frameBaseline.IsWorthTracing(frameMs, this.TraceSlowFrames);
+        this.frameBaseline.Add(frameMs);
+        if (!Diagnostics.Enabled || !worthTracing)
         {
             return;
         }
@@ -282,30 +283,30 @@ internal sealed class Sampler : IDisposable
         var c = CultureInfo.InvariantCulture;
         var top = this.frameTimings
             .OrderByDescending(kv => kv.Value.Draw + kv.Value.Update)
-            .Take(8)
+            .Take(TracedPlugins)
             .Select(kv => string.Format(c, "{0} d{1:0.0} u{2:0.0}", kv.Key, kv.Value.Draw, kv.Value.Update));
         var unresolved = this.unresolvedTimings
             .OrderByDescending(u => u.Ms)
-            .Take(5)
+            .Take(TracedUnresolvedHandlers)
             .Select(u => string.Format(c, "{0} {1:0.0}", u.Key, u.Ms));
 
         // self is Culprit's previous tick, which ran inside the frame interval being reported.
         Diagnostics.Event(string.Format(
             c,
-            "FRAME {0:0.0}ms avg={1:0.0} gc={2:0.0} mainAlloc={12:0.00}MB self={3:0.0} focused={11} suppressed={4} paused={5} incidents={6} plugins={7:0.0} [{8}] unresolved={9:0.0} [{10}]",
+            "FRAME {0:0.0}ms avg={1:0.0} gc={2:0.0} mainAlloc={3:0.00}MB self={4:0.0} focused={5} suppressed={6} paused={7} incidents={8} plugins={9:0.0} [{10}] unresolved={11:0.0} [{12}]",
             frameMs,
             average,
             gcPauseMs,
+            Megabytes.From(mainThreadBytes),
             this.lastTickMs,
+            Dalamud.Utility.Util.ApplicationIsActivated(),
             this.Engine.Suppressed,
             this.Engine.Paused,
             incidentCount,
             this.frameTimings.Values.Sum(v => v.Draw + v.Update),
             string.Join(" | ", top),
             this.unresolvedTimings.Sum(u => u.Ms),
-            string.Join(" | ", unresolved),
-            Dalamud.Utility.Util.ApplicationIsActivated(),
-            mainThreadBytes / (1024.0 * 1024.0)));
+            string.Join(" | ", unresolved)));
     }
 
     private void OnSystemConfigChanged(object? sender, ConfigChangeEvent e)

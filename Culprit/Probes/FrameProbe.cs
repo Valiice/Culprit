@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace Culprit.Probes;
 
 /// <summary>One tick's frame time (null on the first call) and the GC pause since the previous tick.</summary>
-internal sealed record FrameReading(double? FrameMs, double GcPauseMs, long MainThreadBytes);
+internal readonly record struct FrameReading(double? FrameMs, double GcPauseMs, long MainThreadBytes);
 
 /// <summary>
 /// Whole-frame time measured between consecutive framework ticks, plus the .NET GC pause time

@@ -11,6 +11,19 @@ namespace Culprit.Windows;
 internal sealed class IncidentsView
 {
     private const string NoPlugin = "no plugin";
+    private const float FilterWidth = 220;
+    private const int FilterMaxLength = 64;
+
+    private static readonly TableColumn<Row>[] Columns =
+    [
+        new("Time", 0.8f),
+        new("Plugin", 1.8f),
+        new("Rule", 1.3f),
+        new("Value", 0.7f),
+        new("Limit", 0.6f),
+        new("Toast", 0.6f),
+        new("Detail", 3.5f),
+    ];
 
     private readonly Sampler sampler;
     private readonly Roster roster;
@@ -33,8 +46,8 @@ internal sealed class IncidentsView
         using (Theme.ControlColors())
         using (Theme.ControlStyle())
         {
-            ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-            ImGui.InputTextWithHint("##filter", "Filter by plugin", ref this.filter, 64);
+            ImGui.SetNextItemWidth(FilterWidth * ImGuiHelpers.GlobalScale);
+            ImGui.InputTextWithHint("##filter", "Filter by plugin", ref this.filter, FilterMaxLength);
             ImGui.SameLine();
             if (ImGui.Button("Copy"))
             {
@@ -47,7 +60,7 @@ internal sealed class IncidentsView
 
         using var table = ImRaii.Table(
             "##incidents",
-            7,
+            Columns.Length,
             ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerV,
             ImGui.GetContentRegionAvail());
         if (!table)
@@ -56,14 +69,7 @@ internal sealed class IncidentsView
         }
 
         ImGui.TableSetupScrollFreeze(0, 1);
-        ImGui.TableSetupColumn("Time", ImGuiTableColumnFlags.WidthStretch, 0.8f);
-        ImGui.TableSetupColumn("Plugin", ImGuiTableColumnFlags.WidthStretch, 1.8f);
-        ImGui.TableSetupColumn("Rule", ImGuiTableColumnFlags.WidthStretch, 1.3f);
-        ImGui.TableSetupColumn("Value", ImGuiTableColumnFlags.WidthStretch, 0.7f);
-        ImGui.TableSetupColumn("Limit", ImGuiTableColumnFlags.WidthStretch, 0.6f);
-        ImGui.TableSetupColumn("Toast", ImGuiTableColumnFlags.WidthStretch, 0.6f);
-        ImGui.TableSetupColumn("Detail", ImGuiTableColumnFlags.WidthStretch, 3.5f);
-        ImGui.TableHeadersRow();
+        TableColumn<Row>.SetupAll(Columns);
 
         foreach (var row in this.rows)
         {

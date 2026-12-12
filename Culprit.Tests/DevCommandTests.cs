@@ -12,7 +12,7 @@ public class DevCommandTests
     public void Parse_MarkKeepsText() => Assert.Equal(new DevCommand(DevCommandKind.Mark, "Entered Limsa"), DevCommandParser.Parse("MARK Entered Limsa"));
 
     [Fact]
-    public void Parse_Set() => Assert.Equal(new DevCommand(DevCommandKind.Set, "stall", 30), DevCommandParser.Parse("set stall 30"));
+    public void Parse_Set() => Assert.Equal(new DevCommand(DevCommandKind.Set, Value: 30, Setting: DevSetting.Stall), DevCommandParser.Parse("set stall 30"));
 
     [Fact]
     public void Parse_SetUsesInvariantCulture() => Assert.Equal(2.5, DevCommandParser.Parse("set sustained 2.5").Value);
@@ -24,7 +24,7 @@ public class DevCommandTests
     public void Parse_SetRejectsUnknownKey() => Assert.Throws<FormatException>(() => DevCommandParser.Parse("set colour 3"));
 
     [Fact]
-    public void Parse_TraceFrames() => Assert.Equal("all", DevCommandParser.Parse("trace frames all").Argument);
+    public void Parse_TraceFrames() => Assert.Equal("slow", DevCommandParser.Parse("trace frames slow").Argument);
 
     [Fact]
     public void Parse_TraceFramesRejectsOther() => Assert.Throws<FormatException>(() => DevCommandParser.Parse("trace frames some"));
@@ -54,4 +54,14 @@ public class DevCommandTests
     [InlineData("set stall 40\n", true)]
     [InlineData("snapshot\r\n", true)]
     public void IsComplete_RequiresTrailingNewline(string text, bool complete) => Assert.Equal(complete, DevCommandParser.IsComplete(text));
+
+    [Theory]
+    [InlineData("sustained-window", DevSetting.SustainedWindow)]
+    [InlineData("repeat-window", DevSetting.RepeatWindow)]
+    public void Parse_SetMapsEveryKeyToItsSetting(string key, DevSetting setting) =>
+        Assert.Equal(setting, DevCommandParser.Parse($"set {key} 5").Setting);
+
+    [Fact]
+    public void SettingNames_CoverEverySetting() =>
+        Assert.Equal(Enum.GetValues<DevSetting>().Length, DevCommandParser.SettingNames.Count);
 }
