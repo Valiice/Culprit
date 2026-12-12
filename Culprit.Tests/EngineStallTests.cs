@@ -13,6 +13,31 @@ public class EngineStallTests
         new(T0, frameMs, plugins, 0);
 
     [Fact]
+    public void LongFrameInTheBackground_IsNotAnIncident()
+    {
+        var engine = new Engine(new Thresholds(), "Culprit");
+
+        Assert.Empty(engine.Process(new FrameSample(T0, 250, [new PluginTiming("A", 0.4, 0)], 0, Focused: false)));
+    }
+
+    [Fact]
+    public void GcFrameInTheBackground_IsNotAnIncident()
+    {
+        var engine = new Engine(new Thresholds(), "Culprit");
+
+        Assert.Empty(engine.Process(new FrameSample(T0, 250, [new PluginTiming("A", 0.4, 0)], 200, Focused: false)));
+    }
+
+    [Fact]
+    public void PluginStallInTheBackground_IsStillThatPlugins()
+    {
+        var engine = new Engine(new Thresholds(), "Culprit");
+
+        var incident = Assert.Single(engine.Process(new FrameSample(T0, 250, [new PluginTiming("A", 200, 0)], 0, Focused: false)));
+        Assert.Equal("A", incident.InternalName);
+    }
+
+    [Fact]
     public void QuietFrames_ShareOneEmptyResult()
     {
         var engine = new Engine(new Thresholds(), "Culprit");

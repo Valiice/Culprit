@@ -128,6 +128,12 @@ public sealed class Engine
             return [];
         }
 
+        // Windows deprioritises a background game, so its long frames are unseen and nobody's fault.
+        if (!sample.Focused)
+        {
+            return incidents ?? NoIncidents;
+        }
+
         if (gcHeavy)
         {
             if (sample.FrameMs > t.UnattributedMs)

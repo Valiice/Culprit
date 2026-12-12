@@ -257,20 +257,21 @@ internal sealed class Sampler : IDisposable
             this.pluginTimings.Add(new PluginTiming(name, timing.Draw, timing.Update));
         }
 
-        var incidents = this.Engine.Process(new FrameSample(now, frame.FrameMs.Value, this.pluginTimings, frame.GcPauseMs));
+        var focused = Dalamud.Utility.Util.ApplicationIsActivated();
+        var incidents = this.Engine.Process(new FrameSample(now, frame.FrameMs.Value, this.pluginTimings, frame.GcPauseMs, focused));
         if (this.CollectFrameTimes)
         {
             this.FrameTimes.Add(frame.FrameMs.Value);
         }
 
-        this.TraceFrame(now, frame.FrameMs.Value, frame.GcPauseMs, frame.MainThreadBytes, incidents.Count);
+        this.TraceFrame(frame.FrameMs.Value, frame.GcPauseMs, frame.MainThreadBytes, focused, incidents.Count);
         foreach (var incident in incidents)
         {
             this.Handle(incident, now);
         }
     }
 
-    private void TraceFrame(DateTime now, double frameMs, double gcPauseMs, long mainThreadBytes, int incidentCount)
+    private void TraceFrame(double frameMs, double gcPauseMs, long mainThreadBytes, bool focused, int incidentCount)
     {
         var average = this.frameBaseline.AverageMs;
         var worthTracing = incidentCount > 0 || this.frameBaseline.IsWorthTracing(frameMs, this.TraceSlowFrames);
@@ -299,7 +300,7 @@ internal sealed class Sampler : IDisposable
             gcPauseMs,
             Megabytes.From(mainThreadBytes),
             this.lastTickMs,
-            Dalamud.Utility.Util.ApplicationIsActivated(),
+            focused,
             this.Engine.Suppressed,
             this.Engine.Paused,
             incidentCount,
