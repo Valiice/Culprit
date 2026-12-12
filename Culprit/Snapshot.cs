@@ -49,5 +49,6 @@ internal static class Snapshot
         int GcGen2Collections,
         double GcTotalPauseMs,
         IReadOnlyList<Allocation> Allocations,
-        IReadOnlyList<Allocation> SharedTypes);
+        IReadOnlyList<Allocation> SharedTypes,
+        IReadOnlyList<Allocation> Threads);
 }

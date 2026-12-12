@@ -15,13 +15,16 @@ internal sealed class GcListener : EventListener
     private readonly Lock gate = new();
     private readonly AllocationTally tally = new();
     private readonly AllocationTally window = new();
+    private readonly Dictionary<long, long> threadBytes = [];
     private int gen0Since;
 
-    public IReadOnlyList<(string Type, long Bytes)> TakeWindow()
+    public (IReadOnlyList<(string Type, long Bytes)> Types, IReadOnlyList<(long Thread, long Bytes)> Threads) TakeWindow()
     {
         lock (this.gate)
         {
-            return this.window.TakeTop(int.MaxValue);
+            var threads = this.threadBytes.Select(kv => (kv.Key, kv.Value)).ToList();
+            this.threadBytes.Clear();
+            return (this.window.TakeTop(int.MaxValue), threads);
         }
     }
 
@@ -62,6 +65,7 @@ internal sealed class GcListener : EventListener
         {
             this.tally.Add(type, amount);
             this.window.Add(type, amount);
+            this.threadBytes[e.OSThreadId] = this.threadBytes.GetValueOrDefault(e.OSThreadId) + amount;
         }
     }
 
