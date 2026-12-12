@@ -51,6 +51,12 @@ internal sealed class MainWindow : Window
 
         this.IsOpen = open;
 
+        using var body = ImRaii.Child("##body", Vector2.Zero);
+        if (!body)
+        {
+            return;
+        }
+
         if (this.showSettings)
         {
             this.settingsPanel.Draw();
