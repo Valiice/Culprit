@@ -21,6 +21,8 @@ public sealed class IncidentStore
 
     public int Version { get; private set; }
 
+    public event Action? Changed;
+
     public void Add(Incident incident)
     {
         this.Version++;
@@ -34,9 +36,31 @@ public sealed class IncidentStore
         {
             this.Counters(name).Incidents++;
         }
+
+        this.Changed?.Invoke();
+    }
+
+    public void Restore(IEnumerable<Incident> older)
+    {
+        var restored = older.ToList();
+        this.incidents.InsertRange(0, restored);
+        var excess = Math.Max(0, this.incidents.Count - Capacity);
+        this.incidents.RemoveRange(0, excess);
+        for (var i = excess; i < restored.Count; i++)
+        {
+            if (restored[i].InternalName is { } name)
+            {
+                this.Counters(name).Incidents++;
+            }
+        }
+
+        this.Version++;
+        this.Changed?.Invoke();
     }
 
     public void RecordError(string internalName) => this.Counters(internalName).Errors++;
+
+    public IReadOnlyList<Incident> OldestFirst() => [.. this.incidents];
 
     public IReadOnlyList<Incident> NewestFirst()
     {
@@ -61,5 +85,6 @@ public sealed class IncidentStore
         this.Version++;
         this.incidents.Clear();
         this.counters.Clear();
+        this.Changed?.Invoke();
     }
 }

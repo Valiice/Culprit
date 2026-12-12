@@ -17,6 +17,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly UpdateStatsProbe? updateProbe;
     private readonly LogProbe? logProbe;
     private readonly Sampler? sampler;
+    private readonly IncidentHistoryFile? history;
     private readonly ReportBuilder? reports;
     private readonly DevLoop? devLoop;
     private readonly MainWindow? mainWindow;
@@ -39,6 +40,7 @@ public sealed class Plugin : IDalamudPlugin
 
             var notifier = new Notifier();
             this.sampler = new Sampler(this.config, this.roster, this.drawProbe, this.updateProbe, this.logProbe, notifier);
+            this.history = new IncidentHistoryFile(this.sampler.Store);
 
             this.reports = new ReportBuilder(this.config, this.sampler, this.roster);
             this.devLoop = new DevLoop(this.config, this.sampler, this.reports, this.roster);
@@ -98,6 +100,7 @@ public sealed class Plugin : IDalamudPlugin
         // Reverse construction order: the sampler stops ticking before the probes it reads are
         // disposed, and the probes restore Dalamud's stats switches last of all.
         Guard(() => this.devLoop?.Dispose(), "developer loop");
+        Guard(() => this.history?.Dispose(), "incident history");
         Guard(() => this.sampler?.Dispose(), "sampler");
         Guard(() => this.logProbe?.Dispose(), "log probe");
         Guard(() => this.updateProbe?.Dispose(), "update stats probe");

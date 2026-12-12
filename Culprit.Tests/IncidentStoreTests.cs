@@ -96,4 +96,46 @@ public class IncidentStoreTests
         Assert.Equal(0, store.Counters("A").Incidents);
         Assert.Equal(0, store.Counters("A").Errors);
     }
+
+    [Fact]
+    public void Restore_PutsOlderIncidentsBeforeNewOnesAndCountsThem()
+    {
+        var store = new IncidentStore();
+        store.Add(Stall("A", 10));
+        var before = store.Version;
+
+        store.Restore([Stall("A", 1), Stall("B", 2)]);
+
+        Assert.Equal([10d, 2d, 1d], store.NewestFirst().Select(i => i.Value));
+        Assert.Equal(2, store.Counters("A").Incidents);
+        Assert.Equal(1, store.Counters("B").Incidents);
+        Assert.NotEqual(before, store.Version);
+    }
+
+    [Fact]
+    public void Restore_KeepsOnlyTheNewestUpToCapacity()
+    {
+        var store = new IncidentStore();
+        store.Add(Stall("A", 100_000));
+
+        store.Restore(Enumerable.Range(0, IncidentStore.Capacity).Select(n => Stall("A", n)));
+
+        Assert.Equal(IncidentStore.Capacity, store.Count);
+        Assert.Equal(100_000d, store.NewestFirst()[0].Value);
+        Assert.Equal(1d, store.NewestFirst()[^1].Value);
+    }
+
+    [Fact]
+    public void Changed_FiresOnAddRestoreAndReset()
+    {
+        var store = new IncidentStore();
+        var fired = 0;
+        store.Changed += () => fired++;
+
+        store.Add(Stall("A", 1));
+        store.Restore([Stall("A", 0)]);
+        store.Reset();
+
+        Assert.Equal(3, fired);
+    }
 }
