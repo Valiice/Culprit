@@ -14,7 +14,16 @@ internal sealed class GcListener : EventListener
 
     private readonly Lock gate = new();
     private readonly AllocationTally tally = new();
+    private readonly AllocationTally window = new();
     private int gen0Since;
+
+    public IReadOnlyList<(string Type, long Bytes)> TakeWindow()
+    {
+        lock (this.gate)
+        {
+            return this.window.TakeTop(int.MaxValue);
+        }
+    }
 
     protected override void OnEventSourceCreated(EventSource eventSource)
     {
@@ -52,6 +61,7 @@ internal sealed class GcListener : EventListener
         lock (this.gate)
         {
             this.tally.Add(type, amount);
+            this.window.Add(type, amount);
         }
     }
 

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using Culprit.Core.DevLoop;
+using Culprit.Core.Gc;
 using Dalamud.Plugin.Services;
 
 namespace Culprit;
@@ -10,6 +11,9 @@ internal sealed class DevLoop : IDisposable
     private const string CommandFile = "commands.txt";
     private const int ReadAttempts = 5;
     private const int ReadRetryDelayMs = 50;
+    private const int TopAllocationOwners = 15;
+    private const int TracedAllocationOwners = 8;
+    private const double BytesPerMegabyte = 1024 * 1024;
     private static readonly TimeSpan SnapshotInterval = TimeSpan.FromSeconds(60);
 
     private readonly Configuration config;
@@ -21,6 +25,7 @@ internal sealed class DevLoop : IDisposable
     private FileSystemWatcher? watcher;
     private GcListener? gcListener;
     private DateTime nextSnapshot;
+    private DateTime lastSnapshot;
 
     public DevLoop(Configuration config, Sampler sampler, ReportBuilder reports, Roster roster)
     {
@@ -212,6 +217,7 @@ internal sealed class DevLoop : IDisposable
 
     private void WriteSnapshot(DateTime now)
     {
+        var allocations = this.AllocationsSinceLastSnapshot(now);
         var s = this.sampler;
         Snapshot.Write(new Snapshot.Data(
             now,
@@ -226,6 +232,28 @@ internal sealed class DevLoop : IDisposable
             s.UnattributedHandlers.Order(StringComparer.Ordinal).ToList(),
             this.roster.HandlerMap.AmbiguousKeys.Order(StringComparer.Ordinal).ToList(),
             s.GcGen2Collections,
-            s.GcTotalPauseMs));
+            s.GcTotalPauseMs,
+            allocations));
+    }
+
+    private IReadOnlyList<Snapshot.Allocation> AllocationsSinceLastSnapshot(DateTime now)
+    {
+        var seconds = (now - this.lastSnapshot).TotalSeconds;
+        this.lastSnapshot = now;
+        if (this.gcListener is not { } listener || seconds <= 0 || seconds > SnapshotInterval.TotalSeconds * 2)
+        {
+            this.gcListener?.TakeWindow();
+            return [];
+        }
+
+        var byOwner = AllocationAttribution.ByOwner(listener.TakeWindow(), this.roster.TypeIndex.ResolveType);
+        var result = byOwner
+            .Take(TopAllocationOwners)
+            .Select(o => new Snapshot.Allocation(o.Owner, Math.Round(o.Bytes / BytesPerMegabyte / seconds, 2)))
+            .ToList();
+        Diagnostics.Event(string.Create(
+            CultureInfo.InvariantCulture,
+            $"ALLOC {seconds:0}s MB/s [{string.Join(", ", result.Take(TracedAllocationOwners).Select(a => $"{a.Owner} {a.MegabytesPerSecond:0.0}"))}]"));
+        return result;
     }
 }

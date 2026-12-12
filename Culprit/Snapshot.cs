@@ -32,6 +32,8 @@ internal static class Snapshot
 
     public sealed record Probe(string Name, bool Available, string? Reason);
 
+    public sealed record Allocation(string Owner, double MegabytesPerSecond);
+
     public sealed record Data(
         DateTime Utc,
         string Version,
@@ -45,5 +47,6 @@ internal static class Snapshot
         IReadOnlyList<string> UnattributedHandlers,
         IReadOnlyList<string> AmbiguousHandlers,
         int GcGen2Collections,
-        double GcTotalPauseMs);
+        double GcTotalPauseMs,
+        IReadOnlyList<Allocation> Allocations);
 }
