@@ -61,7 +61,7 @@ internal sealed class CommandFile : IDisposable
                 var text = File.ReadAllText(path);
 
                 // Writers can still be mid-write when Created fires; a complete file ends with a newline.
-                if (!DevCommandParser.IsComplete(text) && attempt < ReadAttempts)
+                if (!DevCommandParser.IsComplete(text))
                 {
                     Thread.Sleep(ReadRetryDelayMs);
                     continue;

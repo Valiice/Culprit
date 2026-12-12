@@ -44,12 +44,6 @@ public sealed class TypeIndex
         this.ambiguous = built.ambiguous;
     }
 
-    public void Clear()
-    {
-        this.map.Clear();
-        this.ambiguous.Clear();
-    }
-
     public string? ResolveType(string typeFullName) =>
         this.ambiguous.ContainsKey(typeFullName) ? null : this.map.GetValueOrDefault(typeFullName);
 

@@ -27,6 +27,7 @@ internal sealed class Sampler : IDisposable
     private const int TracedPlugins = 8;
     private const int TracedUnresolvedHandlers = 5;
     private const double SlowSelfMs = 2;
+    private const int MaxFrameTimes = 16384;
 
     private static readonly ConditionFlag[] SuppressingFlags =
     [
@@ -123,7 +124,7 @@ internal sealed class Sampler : IDisposable
 
     public bool CollectFrameTimes { get; set; }
 
-    public MetricWindow FrameTimes { get; } = new(16384);
+    public MetricWindow FrameTimes { get; } = new(MaxFrameTimes);
 
     public bool Paused
     {

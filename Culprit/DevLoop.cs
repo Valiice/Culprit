@@ -67,6 +67,11 @@ internal sealed class DevLoop : IDisposable
     {
         foreach (var line in lines)
         {
+            if (this.commandFile is null)
+            {
+                return;
+            }
+
             try
             {
                 var result = this.Apply(DevCommandParser.Parse(line));
@@ -126,6 +131,7 @@ internal sealed class DevLoop : IDisposable
                 this.config.DeveloperMode = false;
                 this.config.Save();
                 this.SetEnabled(false);
+                this.sampler.ApplyConfig();
                 return string.Empty;
             case DevCommandKind.TraceFrames:
                 this.sampler.TraceSlowFrames = command.Argument == "slow";

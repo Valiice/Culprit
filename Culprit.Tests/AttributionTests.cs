@@ -75,17 +75,6 @@ public class AttributionTests
     }
 
     [Fact]
-    public void TypeIndex_Clear_ForgetsEverything()
-    {
-        var index = new TypeIndex();
-        index.Add("A.B", "A");
-        index.Clear();
-
-        Assert.Equal(0, index.Count);
-        Assert.Null(index.ResolveType("A.B"));
-    }
-
-    [Fact]
     public void TypeIndex_ConflictingAdd_IsAmbiguous()
     {
         var index = new TypeIndex();

@@ -10,6 +10,7 @@ internal sealed class AllocationReport : IDisposable
     private const int TracedOwners = 8;
     private const int TopSharedTypes = 5;
     private const int TopThreads = 6;
+    private const double MinWindowSeconds = 1;
 
     private readonly TypeIndex typeIndex;
     private readonly GcListener listener = new();
@@ -32,7 +33,7 @@ internal sealed class AllocationReport : IDisposable
         var seconds = (now - this.windowStart).TotalSeconds;
         this.windowStart = now;
         var (types, threadBytes) = this.listener.TakeWindow();
-        if (seconds <= 0 || seconds > longestWindow.TotalSeconds)
+        if (seconds < MinWindowSeconds || seconds > longestWindow.TotalSeconds)
         {
             return new Rates([], [], []);
         }
