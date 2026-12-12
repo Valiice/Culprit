@@ -157,10 +157,10 @@ internal sealed class SettingsTab
 
         Tooltip("Detection and the incident log keep running.");
 
-        var debug = this.config.DebugLog;
+        var debug = this.config.DebugTrace;
         if (ImGui.Checkbox("Debug trace", ref debug))
         {
-            this.config.DebugLog = debug;
+            this.config.DebugTrace = debug;
             changed = true;
         }
 

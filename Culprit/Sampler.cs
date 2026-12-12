@@ -125,7 +125,7 @@ internal sealed class Sampler : IDisposable
             this.Engine.Ignored.Add(name);
         }
 
-        if (this.trace.SetEnabled(this.config.DebugLog))
+        if (this.trace.SetEnabled(this.config.DebugTrace))
         {
             var probes = string.Join(", ", this.ProbeStatuses.Select(s => s.Available ? s.Name : $"{s.Name} FAILED ({s.Reason})"));
             this.trace.Write(DateTime.UtcNow, "START", $"Culprit {typeof(Sampler).Assembly.GetName().Version} {this.Engine.Thresholds} {this.Policy.Settings} ignored=[{string.Join(", ", this.Engine.Ignored)}] probes=[{probes}]");
