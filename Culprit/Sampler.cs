@@ -260,14 +260,14 @@ internal sealed class Sampler : IDisposable
             this.FrameTimes.Add(frame.FrameMs.Value);
         }
 
-        this.TraceFrame(now, frame.FrameMs.Value, frame.GcPauseMs, incidents.Count);
+        this.TraceFrame(now, frame.FrameMs.Value, frame.GcPauseMs, frame.MainThreadBytes, incidents.Count);
         foreach (var incident in incidents)
         {
             this.Handle(incident, now);
         }
     }
 
-    private void TraceFrame(DateTime now, double frameMs, double gcPauseMs, int incidentCount)
+    private void TraceFrame(DateTime now, double frameMs, double gcPauseMs, long mainThreadBytes, int incidentCount)
     {
         var average = this.averageFrameMs;
 
@@ -292,7 +292,7 @@ internal sealed class Sampler : IDisposable
         // self is Culprit's previous tick, which ran inside the frame interval being reported.
         Diagnostics.Event(string.Format(
             c,
-            "FRAME {0:0.0}ms avg={1:0.0} gc={2:0.0} self={3:0.0} focused={11} suppressed={4} paused={5} incidents={6} plugins={7:0.0} [{8}] unresolved={9:0.0} [{10}]",
+            "FRAME {0:0.0}ms avg={1:0.0} gc={2:0.0} mainAlloc={12:0.00}MB self={3:0.0} focused={11} suppressed={4} paused={5} incidents={6} plugins={7:0.0} [{8}] unresolved={9:0.0} [{10}]",
             frameMs,
             average,
             gcPauseMs,
@@ -304,7 +304,8 @@ internal sealed class Sampler : IDisposable
             string.Join(" | ", top),
             this.unresolvedTimings.Sum(u => u.Ms),
             string.Join(" | ", unresolved),
-            Dalamud.Utility.Util.ApplicationIsActivated()));
+            Dalamud.Utility.Util.ApplicationIsActivated(),
+            mainThreadBytes / (1024.0 * 1024.0)));
     }
 
     private void OnSystemConfigChanged(object? sender, ConfigChangeEvent e)

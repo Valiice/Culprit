@@ -3,7 +3,7 @@ using System.Diagnostics;
 namespace Culprit.Probes;
 
 /// <summary>One tick's frame time (null on the first call) and the GC pause since the previous tick.</summary>
-internal sealed record FrameReading(double? FrameMs, double GcPauseMs);
+internal sealed record FrameReading(double? FrameMs, double GcPauseMs, long MainThreadBytes);
 
 /// <summary>
 /// Whole-frame time measured between consecutive framework ticks, plus the .NET GC pause time
@@ -13,6 +13,7 @@ internal sealed class FrameProbe
 {
     private long lastTimestamp;
     private double lastTotalPauseMs;
+    private long lastAllocatedBytes;
 
     public ProbeStatus Status { get; } = ProbeStatus.Ok("Frame time");
 
@@ -33,8 +34,13 @@ internal sealed class FrameProbe
         var gcPauseMs = totalPause - this.lastTotalPauseMs;
         this.lastTotalPauseMs = totalPause;
 
+        // Called on the framework thread, so this is what the game's main thread allocated since the last tick.
+        var allocated = GC.GetAllocatedBytesForCurrentThread();
+        var mainThreadBytes = allocated - this.lastAllocatedBytes;
+        this.lastAllocatedBytes = allocated;
+
         return previous == 0
-            ? new FrameReading(null, 0)
-            : new FrameReading(Stopwatch.GetElapsedTime(previous, now).TotalMilliseconds, gcPauseMs);
+            ? new FrameReading(null, 0, 0)
+            : new FrameReading(Stopwatch.GetElapsedTime(previous, now).TotalMilliseconds, gcPauseMs, mainThreadBytes);
     }
 }
