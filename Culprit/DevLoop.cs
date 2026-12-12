@@ -19,6 +19,7 @@ internal sealed class DevLoop : IDisposable
     private readonly ConcurrentQueue<string> pending = new();
     private readonly Lock readGate = new();
     private FileSystemWatcher? watcher;
+    private GcListener? gcListener;
     private DateTime nextSnapshot;
 
     public DevLoop(Configuration config, Sampler sampler, ReportBuilder reports, Roster roster)
@@ -53,6 +54,7 @@ internal sealed class DevLoop : IDisposable
         this.watcher.Renamed += this.OnFileEvent;
         this.watcher.EnableRaisingEvents = true;
         this.sampler.CollectFrameTimes = true;
+        this.gcListener = new GcListener();
         Services.Framework.Update += this.OnUpdate;
         Diagnostics.Event($"DEV on, watching {Path.Combine(directory, CommandFile)}");
 
@@ -71,6 +73,8 @@ internal sealed class DevLoop : IDisposable
 
         Services.Framework.Update -= this.OnUpdate;
         this.sampler.CollectFrameTimes = false;
+        this.gcListener?.Dispose();
+        this.gcListener = null;
         w.EnableRaisingEvents = false;
         w.Created -= this.OnFileEvent;
         w.Changed -= this.OnFileEvent;
