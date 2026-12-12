@@ -49,7 +49,7 @@ internal sealed class IncidentsView
             "##incidents",
             7,
             ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerV,
-            MainWindow.ListSize);
+            ImGui.GetContentRegionAvail());
         if (!table)
         {
             return;

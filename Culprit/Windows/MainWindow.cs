@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 
@@ -9,8 +8,8 @@ namespace Culprit.Windows;
 
 internal sealed class MainWindow : Window
 {
-    public const float ListWidth = 720;
-    public const float ListHeight = 360;
+    private static readonly Vector2 DefaultSize = new(780, 560);
+    private static readonly Vector2 MinimumSize = new(520, 320);
 
     private const string Title = "CULPRIT";
     private const long StatusRefreshMs = 1000;
@@ -26,8 +25,11 @@ internal sealed class MainWindow : Window
     private bool showIncidents;
 
     public MainWindow(Configuration config, Sampler sampler, Roster roster, ReportBuilder reports, DevLoop devLoop)
-        : base("Culprit###CulpritMain", Theme.CardFlags)
+        : base("Culprit###CulpritMain", Theme.CardFlags & ~ImGuiWindowFlags.AlwaysAutoResize)
     {
+        this.Size = DefaultSize;
+        this.SizeCondition = ImGuiCond.FirstUseEver;
+        this.SizeConstraints = new WindowSizeConstraints { MinimumSize = MinimumSize, MaximumSize = new Vector2(float.MaxValue) };
         this.sampler = sampler;
         this.roster = roster;
         this.liveView = new LiveView(config, sampler, reports);
@@ -68,8 +70,6 @@ internal sealed class MainWindow : Window
             this.liveView.Draw();
         }
     }
-
-    public static Vector2 ListSize => new Vector2(ListWidth, ListHeight) * ImGuiHelpers.GlobalScale;
 
     private void DrawStatus()
     {

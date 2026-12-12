@@ -139,7 +139,7 @@ internal sealed class LiveView
             "##live",
             Columns.Length,
             ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.Sortable | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerV,
-            MainWindow.ListSize);
+            ImGui.GetContentRegionAvail());
         if (!table)
         {
             return;
