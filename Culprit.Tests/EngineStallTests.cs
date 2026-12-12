@@ -13,6 +13,18 @@ public class EngineStallTests
         new(T0, frameMs, plugins, 0);
 
     [Fact]
+    public void QuietFrames_ShareOneEmptyResult()
+    {
+        var engine = new Engine(new Thresholds(), "Culprit");
+
+        var first = engine.Process(Frame(5, new PluginTiming("Calm", 1, 1)));
+        var second = engine.Process(Frame(5, new PluginTiming("Calm", 1, 1)));
+
+        Assert.Empty(first);
+        Assert.Same(first, second);
+    }
+
+    [Fact]
     public void DrawAboveStallMs_ProducesStallIncident()
     {
         var engine = new Engine(new Thresholds(StallMs: 20), "Culprit");

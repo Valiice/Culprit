@@ -4,7 +4,7 @@ using System.Reflection;
 
 namespace Culprit.Probes;
 
-public sealed record DrawReading(string InternalName, double LastMs, double LongestMs);
+public readonly record struct DrawReading(string InternalName, double LastMs, double LongestMs);
 
 /// <summary>
 /// Reads each loaded plugin's PluginDrawStatistics (Dalamud internal). Turns on the global
@@ -23,6 +23,7 @@ internal sealed class DrawStatsProbe : IDisposable
     private readonly bool switchedOn;
     private readonly List<(string InternalName, object Stats, Dalamud.Interface.UiBuilder UiBuilder)> cached = [];
     private readonly Dictionary<string, ulong> lastFrameCounts = new(StringComparer.Ordinal);
+    private readonly List<DrawReading> readings = [];
     private int failures;
 
     public DrawStatsProbe(DalamudInternals internals)
@@ -103,7 +104,7 @@ internal sealed class DrawStatsProbe : IDisposable
     }
 
     /// <summary>
-    /// Last and longest draw time per loaded plugin, in ms. Plugins that never drew, or whose
+    /// Last and longest draw time per loaded plugin, in ms. The list is reused by the next call. Plugins that never drew, or whose
     /// UiBuilder.FrameCount has not advanced since the previous call, are skipped.
     /// </summary>
     public IReadOnlyList<DrawReading> Read()
@@ -119,7 +120,8 @@ internal sealed class DrawStatsProbe : IDisposable
             return [];
         }
 
-        var result = new List<DrawReading>(this.cached.Count);
+        var result = this.readings;
+        result.Clear();
         try
         {
             foreach (var (internalName, stats, uiBuilder) in this.cached)

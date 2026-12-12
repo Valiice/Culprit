@@ -26,6 +26,8 @@ public sealed class Engine
     /// <summary>Prefix of the Detail on a long-frame UnattributedStall that lists plugin costs; shared with ToastFormatter.</summary>
     public const string PluginsDetailPrefix = "Plugins";
 
+    private static readonly IReadOnlyList<Incident> NoIncidents = [];
+
     private readonly Dictionary<string, PluginWindow> windows = new(StringComparer.Ordinal);
     private readonly string selfInternalName;
 
@@ -64,7 +66,7 @@ public sealed class Engine
         }
 
         var t = this.Thresholds;
-        var incidents = new List<Incident>();
+        List<Incident>? incidents = null;
         var anyStall = false;
         var gcHeavy = sample.GcPauseMs > 0 && sample.GcPauseMs >= sample.FrameMs * 0.5;
 
@@ -101,7 +103,7 @@ public sealed class Engine
                 anyStall = true;
                 if (window.ShouldEmitStall("Draw", sample.Timestamp))
                 {
-                    incidents.Add(new Incident(sample.Timestamp, timing.InternalName, IncidentRule.Stall, timing.DrawMs, t.StallMs, "Draw"));
+                    (incidents ??= []).Add(new Incident(sample.Timestamp, timing.InternalName, IncidentRule.Stall, timing.DrawMs, t.StallMs, "Draw"));
                 }
             }
 
@@ -110,13 +112,13 @@ public sealed class Engine
                 anyStall = true;
                 if (window.ShouldEmitStall("Update", sample.Timestamp))
                 {
-                    incidents.Add(new Incident(sample.Timestamp, timing.InternalName, IncidentRule.Stall, timing.UpdateMs, t.StallMs, "Update"));
+                    (incidents ??= []).Add(new Incident(sample.Timestamp, timing.InternalName, IncidentRule.Stall, timing.UpdateMs, t.StallMs, "Update"));
                 }
             }
 
             if (due is { } average && average > t.SustainedMs)
             {
-                incidents.Add(new Incident(sample.Timestamp, timing.InternalName, IncidentRule.Sustained, average, t.SustainedMs, $"{t.SustainedWindowSeconds:0} s window"));
+                (incidents ??= []).Add(new Incident(sample.Timestamp, timing.InternalName, IncidentRule.Sustained, average, t.SustainedMs, $"{t.SustainedWindowSeconds:0} s window"));
             }
         }
 
@@ -130,18 +132,18 @@ public sealed class Engine
             if (sample.FrameMs > t.UnattributedMs)
             {
                 var detail = string.Format(CultureInfo.InvariantCulture, "{0} {1:0} ms", GcPauseDetailPrefix, sample.GcPauseMs);
-                incidents.Add(new Incident(sample.Timestamp, null, IncidentRule.UnattributedStall, sample.FrameMs, t.UnattributedMs, detail));
+                (incidents ??= []).Add(new Incident(sample.Timestamp, null, IncidentRule.UnattributedStall, sample.FrameMs, t.UnattributedMs, detail));
             }
 
-            return incidents;
+            return incidents ?? NoIncidents;
         }
 
         if (!anyStall && sample.FrameMs > t.UnattributedMs)
         {
-            incidents.Add(new Incident(sample.Timestamp, null, IncidentRule.UnattributedStall, sample.FrameMs, t.UnattributedMs, this.ContributorsDetail(sample)));
+            (incidents ??= []).Add(new Incident(sample.Timestamp, null, IncidentRule.UnattributedStall, sample.FrameMs, t.UnattributedMs, this.ContributorsDetail(sample)));
         }
 
-        return incidents;
+        return incidents ?? NoIncidents;
     }
 
     /// <summary>

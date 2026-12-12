@@ -44,6 +44,7 @@ internal sealed class Sampler : IDisposable
     private readonly Dictionary<string, (double Draw, double Update)> frameTimings = new(StringComparer.Ordinal);
     private readonly HashSet<string> unattributedHandlers = new(StringComparer.Ordinal);
     private readonly List<(string Key, double Ms)> unresolvedTimings = [];
+    private readonly List<PluginTiming> pluginTimings = [];
     private double averageFrameMs;
     private double lastTickMs;
     private bool lastSuppressed;
@@ -247,8 +248,13 @@ internal sealed class Sampler : IDisposable
             this.frameTimings[name] = (current.Draw, current.Update + reading.Ms);
         }
 
-        var plugins = this.frameTimings.Select(kv => new PluginTiming(kv.Key, kv.Value.Draw, kv.Value.Update)).ToList();
-        var incidents = this.Engine.Process(new FrameSample(now, frame.FrameMs.Value, plugins, frame.GcPauseMs));
+        this.pluginTimings.Clear();
+        foreach (var (name, timing) in this.frameTimings)
+        {
+            this.pluginTimings.Add(new PluginTiming(name, timing.Draw, timing.Update));
+        }
+
+        var incidents = this.Engine.Process(new FrameSample(now, frame.FrameMs.Value, this.pluginTimings, frame.GcPauseMs));
         if (this.CollectFrameTimes)
         {
             this.FrameTimes.Add(frame.FrameMs.Value);

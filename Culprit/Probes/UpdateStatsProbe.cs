@@ -3,7 +3,7 @@ using Culprit.Core.Sampling;
 
 namespace Culprit.Probes;
 
-public sealed record UpdateReading(string HandlerKey, double Ms);
+public readonly record struct UpdateReading(string HandlerKey, double Ms);
 
 /// <summary>
 /// Reads Dalamud's Framework.StatsHistory: one list of ms samples per update handler, keyed
@@ -20,6 +20,7 @@ internal sealed class UpdateStatsProbe : IDisposable
     private readonly bool previousEnabled;
     private readonly bool switchedOn;
     private readonly FreshnessTracker tracker = new();
+    private readonly List<UpdateReading> readings = [];
     private int failures;
 
     public UpdateStatsProbe(DalamudInternals internals)
@@ -60,7 +61,8 @@ internal sealed class UpdateStatsProbe : IDisposable
             return [];
         }
 
-        var result = new List<UpdateReading>();
+        var result = this.readings;
+        result.Clear();
         try
         {
             foreach (var (key, list) in history)
