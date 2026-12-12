@@ -25,14 +25,14 @@ Not on the official repo. Alternatively, build with `dotnet build Culprit/Culpri
 - `/culprit reset` clears counters and the incident log.
 - `/culprit report` saves a text report you can share.
 
-The Live tab shows each plugin's latest and longest draw and update times, its 5 second average, and how many errors and incidents it has caused. It hides quiet plugins by default; tick "Show all plugins" to see every loaded plugin instead of just the offenders. The "Copy report" and "Save report" buttons on the Live tab give you the same plain text report as `/culprit report`, saved to `%AppData%\XIVLauncher\pluginConfigs\Culprit\culprit-report.txt`. The Incidents tab lists everything Culprit caught, with a Copy button for bug reports. Settings holds the thresholds, the cooldown, and the ignore list.
+The Live tab shows each plugin's latest and longest draw and update times, its 5 second average, and how many errors and incidents it has caused. It hides quiet plugins by default; tick "Show all plugins" to see every loaded plugin instead of just the offenders. The "Copy report" and "Save report" buttons on the Live tab give you the same plain text report as `/culprit report`, saved to `%AppData%\XIVLauncher\pluginConfigs\Culprit\culprit-report.txt`. The Incidents tab lists everything Culprit caught, with a Copy button for bug reports. Settings holds the thresholds, the cooldown, and the ignore list. Its "Debug trace" box writes every long frame, incident, toast decision and Dalamud hitch warning to `culprit-debug.log` in the same folder as the report, for debugging Culprit itself.
 
 ## What counts as a hiccup
 
 - Stall: a plugin's draw or update took longer than the stall limit in one frame (default 40 ms).
 - Sustained: a plugin averaged more than the sustained limit per frame over a window (default 3 ms over 5 s).
 - Errors: a plugin logged at least the error count within the error window (default 5 in 60 s).
-- Unattributed: the whole frame was long but no plugin crossed the stall limit. Logged, not shown, unless you enable it.
+- Unattributed: the whole frame was long but no plugin crossed the stall limit. Logged, not shown, unless you enable it. The entry lists what the measured plugins cost in that frame and the top three, so a total far below the frame time means the time went somewhere Culprit cannot see.
 
 A plugin that keeps misbehaving is reported less and less often, doubling the gap each time up to an hour, so a permanently broken plugin does not spam you.
 

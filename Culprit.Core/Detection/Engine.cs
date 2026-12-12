@@ -23,6 +23,9 @@ public sealed class Engine
     /// <summary>Prefix of the Detail on a GC-heavy UnattributedStall incident; shared with ToastFormatter.</summary>
     public const string GcPauseDetailPrefix = "GC pause";
 
+    /// <summary>Prefix of the Detail on a long-frame UnattributedStall that lists plugin costs; shared with ToastFormatter.</summary>
+    public const string PluginsDetailPrefix = "Plugins";
+
     private readonly Dictionary<string, PluginWindow> windows = new(StringComparer.Ordinal);
     private readonly string selfInternalName;
 
@@ -135,10 +138,33 @@ public sealed class Engine
 
         if (!anyStall && sample.FrameMs > t.UnattributedMs)
         {
-            incidents.Add(new Incident(sample.Timestamp, null, IncidentRule.UnattributedStall, sample.FrameMs, t.UnattributedMs, "Frame"));
+            incidents.Add(new Incident(sample.Timestamp, null, IncidentRule.UnattributedStall, sample.FrameMs, t.UnattributedMs, this.ContributorsDetail(sample)));
         }
 
         return incidents;
+    }
+
+    /// <summary>
+    /// What the measured plugins cost in a long frame nobody stalled in: their total and the top
+    /// three, e.g. "Plugins 62 ms: Foo 30, Bar 20, Baz 12". A total far below the frame time means
+    /// the time went somewhere Dalamud does not measure (game, hooks, GPU). "Frame" when nothing was measured.
+    /// </summary>
+    private string ContributorsDetail(FrameSample sample)
+    {
+        var c = CultureInfo.InvariantCulture;
+        var costs = sample.Plugins
+            .Where(p => !this.IsIgnored(p.InternalName))
+            .Select(p => (p.InternalName, Ms: p.DrawMs + p.UpdateMs))
+            .OrderByDescending(p => p.Ms)
+            .ToList();
+        var total = costs.Sum(p => p.Ms);
+        if (total < 0.5)
+        {
+            return "Frame";
+        }
+
+        var top = costs.Take(3).Where(p => p.Ms >= 0.5).Select(p => string.Format(c, "{0} {1:0}", p.InternalName, p.Ms));
+        return string.Format(c, "{0} {1:0} ms: {2}", PluginsDetailPrefix, total, string.Join(", ", top));
     }
 
     /// <summary>Cap on the Errors incident backoff interval, in seconds (60 minutes).</summary>

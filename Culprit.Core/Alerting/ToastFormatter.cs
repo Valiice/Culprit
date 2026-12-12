@@ -19,7 +19,8 @@ public static class ToastFormatter
             IncidentRule.Errors => string.Format(c, "{0:0} errors in the last {1:0} s", incident.Value, thresholds.ErrorWindowSeconds),
             IncidentRule.UnattributedStall => incident.Detail.StartsWith(Engine.GcPauseDetailPrefix, StringComparison.Ordinal)
                 ? string.Format(c, "Frame took {0:0} ms, mostly a .NET garbage collection ({1})", incident.Value, incident.Detail)
-                : string.Format(c, "Frame took {0:0} ms with no plugin over {1:0} ms", incident.Value, thresholds.StallMs),
+                : string.Format(c, "Frame took {0:0} ms with no plugin over {1:0} ms", incident.Value, thresholds.StallMs)
+                  + (incident.Detail.StartsWith(Engine.PluginsDetailPrefix, StringComparison.Ordinal) ? ". " + incident.Detail : string.Empty),
             _ => incident.Detail,
         };
 

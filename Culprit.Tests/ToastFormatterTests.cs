@@ -53,6 +53,14 @@ public class ToastFormatterTests
     }
 
     [Fact]
+    public void Body_UnattributedWithContributors()
+    {
+        var i = new Incident(T0, null, IncidentRule.UnattributedStall, 150.7, 100, "Plugins 67 ms: A 30, B 20, C 12");
+
+        Assert.Equal("Frame took 151 ms with no plugin over 20 ms. Plugins 67 ms: A 30, B 20, C 12", ToastFormatter.Body(i, new Thresholds(StallMs: 20), 0));
+    }
+
+    [Fact]
     public void Body_UnattributedGcPause()
     {
         var i = new Incident(T0, null, IncidentRule.UnattributedStall, 150.7, 100, "GC pause 110 ms");

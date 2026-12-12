@@ -158,11 +158,13 @@ internal sealed class SettingsTab
         Tooltip("Detection and the incident log keep running.");
 
         var debug = this.config.DebugLog;
-        if (ImGui.Checkbox("Write incidents to /xllog (debug level)", ref debug))
+        if (ImGui.Checkbox("Debug trace", ref debug))
         {
             this.config.DebugLog = debug;
             changed = true;
         }
+
+        Tooltip($"Writes long frames, incidents, toast decisions and Dalamud hitch warnings to\n{DebugTrace.FilePath}\nfor debugging Culprit itself.");
 
         ImGui.Spacing();
         ImGui.TextUnformatted("Ignored plugins");

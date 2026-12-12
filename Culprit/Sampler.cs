@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using Culprit.Core;
 using Culprit.Core.Alerting;
 using Culprit.Core.Attribution;
@@ -39,6 +41,11 @@ internal sealed class Sampler : IDisposable
     private readonly Notifier notifier;
     private readonly Dictionary<string, (double Draw, double Update)> frameTimings = new(StringComparer.Ordinal);
     private readonly HashSet<string> unattributedHandlers = new(StringComparer.Ordinal);
+    private readonly List<(string Key, double Ms)> unresolvedTimings = [];
+    private readonly DebugTrace trace = new();
+    private double averageFrameMs;
+    private double lastTickMs;
+    private bool lastSuppressed;
 
     public Sampler(Configuration config, Roster roster, DrawStatsProbe drawProbe, UpdateStatsProbe updateProbe, LogProbe logProbe, Notifier notifier)
     {
@@ -117,6 +124,12 @@ internal sealed class Sampler : IDisposable
         {
             this.Engine.Ignored.Add(name);
         }
+
+        if (this.trace.SetEnabled(this.config.DebugLog))
+        {
+            var probes = string.Join(", ", this.ProbeStatuses.Select(s => s.Available ? s.Name : $"{s.Name} FAILED ({s.Reason})"));
+            this.trace.Write(DateTime.UtcNow, "START", $"Culprit {typeof(Sampler).Assembly.GetName().Version} {this.Engine.Thresholds} {this.Policy.Settings} ignored=[{string.Join(", ", this.Engine.Ignored)}] probes=[{probes}]");
+        }
     }
 
     public void Reset()
@@ -130,10 +143,12 @@ internal sealed class Sampler : IDisposable
     public void Dispose()
     {
         Services.Framework.Update -= this.OnUpdate;
+        this.trace.Dispose();
     }
 
     private void OnUpdate(IFramework framework)
     {
+        var started = Stopwatch.GetTimestamp();
         try
         {
             this.Tick();
@@ -142,6 +157,8 @@ internal sealed class Sampler : IDisposable
         {
             Services.Log.Error(e, "Culprit sampler tick failed");
         }
+
+        this.lastTickMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
     }
 
     private void Tick()
@@ -161,7 +178,13 @@ internal sealed class Sampler : IDisposable
             this.roster.RefreshHandlerMap();
         }
 
-        this.Engine.Suppressed = this.suppression.Evaluate(SuppressingFlags.Any(f => Services.Condition[f]), now);
+        var blocked = SuppressingFlags.Any(f => Services.Condition[f]);
+        this.Engine.Suppressed = this.suppression.Evaluate(blocked, now);
+        if (this.Engine.Suppressed != this.lastSuppressed)
+        {
+            this.lastSuppressed = this.Engine.Suppressed;
+            this.trace.Write(now, "SUPPRESS", $"{(this.Engine.Suppressed ? "on" : "off")} zoningOrCutscene={blocked}");
+        }
 
         this.DrainErrors();
         this.DrainHitches();
@@ -172,6 +195,7 @@ internal sealed class Sampler : IDisposable
         }
 
         this.frameTimings.Clear();
+        this.unresolvedTimings.Clear();
 
         foreach (var reading in this.drawProbe.Read())
         {
@@ -182,6 +206,8 @@ internal sealed class Sampler : IDisposable
         {
             if (this.roster.Resolver.Resolve(reading.HandlerKey) is not { } name)
             {
+                this.unresolvedTimings.Add((reading.HandlerKey, reading.Ms));
+
                 // A key the handler map has an answer for but couldn't settle (added under two
                 // different plugins) is ambiguous, not unknown: it is reported separately, from
                 // HandlerMap.AmbiguousKeys, so it should not also spend the unattributed cap.
@@ -202,10 +228,55 @@ internal sealed class Sampler : IDisposable
         }
 
         var plugins = this.frameTimings.Select(kv => new PluginTiming(kv.Key, kv.Value.Draw, kv.Value.Update)).ToList();
-        foreach (var incident in this.Engine.Process(new FrameSample(now, frame.FrameMs.Value, plugins, frame.GcPauseMs)))
+        var incidents = this.Engine.Process(new FrameSample(now, frame.FrameMs.Value, plugins, frame.GcPauseMs));
+        this.TraceFrame(now, frame.FrameMs.Value, frame.GcPauseMs, incidents.Count);
+        foreach (var incident in incidents)
         {
             this.Handle(incident, now);
         }
+    }
+
+    /// <summary>
+    /// Debug trace line for any frame that produced an incident or took over 20 ms and twice the
+    /// running average, suppressed or not, so missed stalls can be compared with what was measured.
+    /// </summary>
+    private void TraceFrame(DateTime now, double frameMs, double gcPauseMs, int incidentCount)
+    {
+        var average = this.averageFrameMs;
+
+        // Spikes are clamped so one long frame does not raise the baseline and hide the next.
+        this.averageFrameMs = average == 0 ? frameMs : average + ((Math.Min(frameMs, average * 2) - average) * 0.05);
+
+        if (!this.trace.Enabled || (incidentCount == 0 && (frameMs <= 20 || frameMs <= average * 2)))
+        {
+            return;
+        }
+
+        var c = CultureInfo.InvariantCulture;
+        var top = this.frameTimings
+            .OrderByDescending(kv => kv.Value.Draw + kv.Value.Update)
+            .Take(8)
+            .Select(kv => string.Format(c, "{0} d{1:0.0} u{2:0.0}", kv.Key, kv.Value.Draw, kv.Value.Update));
+        var unresolved = this.unresolvedTimings
+            .OrderByDescending(u => u.Ms)
+            .Take(5)
+            .Select(u => string.Format(c, "{0} {1:0.0}", u.Key, u.Ms));
+
+        // self is Culprit's previous tick, which ran inside the frame interval being reported.
+        this.trace.Write(now, "FRAME", string.Format(
+            c,
+            "{0:0.0}ms avg={1:0.0} gc={2:0.0} self={3:0.0} suppressed={4} paused={5} incidents={6} plugins={7:0.0} [{8}] unresolved={9:0.0} [{10}]",
+            frameMs,
+            average,
+            gcPauseMs,
+            this.lastTickMs,
+            this.Engine.Suppressed,
+            this.Engine.Paused,
+            incidentCount,
+            this.frameTimings.Values.Sum(v => v.Draw + v.Update),
+            string.Join(" | ", top),
+            this.unresolvedTimings.Sum(u => u.Ms),
+            string.Join(" | ", unresolved)));
     }
 
     private void DrainErrors()
@@ -232,6 +303,17 @@ internal sealed class Sampler : IDisposable
         while (this.logProbe.TryDequeueHitch(out var raw))
         {
             var parsed = HitchNameParser.Parse(raw.Name);
+            if (this.trace.Enabled)
+            {
+                var owner = parsed.Kind switch
+                {
+                    HitchKind.Draw => this.roster.InternalNameForDisplay(parsed.Target),
+                    HitchKind.Update => this.roster.Resolver.Resolve(parsed.Target),
+                    _ => null,
+                };
+                this.trace.Write(raw.Timestamp, "HITCH", FormattableString.Invariant($"{raw.Name} {raw.Ms:0.0}>{raw.LimitMs:0} kind={parsed.Kind} owner={owner ?? "?"} suppressed={this.Engine.Suppressed}"));
+            }
+
             HitchEvent? hitch = parsed.Kind switch
             {
                 HitchKind.Draw when !this.drawProbe.Status.Available =>
@@ -261,9 +343,9 @@ internal sealed class Sampler : IDisposable
             this.notifier.Show(incident, title, body);
         }
 
-        if (this.config.DebugLog)
+        if (this.trace.Enabled)
         {
-            Services.Log.Debug($"[Incident] {incident.Rule} {incident.InternalName ?? "(none)"} {incident.Value:0.0} > {incident.Limit:0.0} {incident.Detail} notified={decision.Notify}");
+            this.trace.Write(now, "INCIDENT", FormattableString.Invariant($"{incident.Rule} {incident.InternalName ?? "(none)"} {incident.Value:0.0}>{incident.Limit:0.0} detail=[{incident.Detail}] toast={decision.Notify} heldSinceLastToast={decision.SuppressedSinceLast}"));
         }
     }
 }

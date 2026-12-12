@@ -74,6 +74,31 @@ public class EngineStallTests
     }
 
     [Fact]
+    public void LongFrameWithNoPluginStall_NamesTopContributorsAndSkipsIgnored()
+    {
+        var engine = new Engine(new Thresholds(), "Culprit");
+        engine.Ignored.Add("Hidden");
+
+        var incidents = engine.Process(Frame(
+            150,
+            new PluginTiming("A", 10, 20),
+            new PluginTiming("B", 0, 20),
+            new PluginTiming("C", 12, 0),
+            new PluginTiming("D", 5, 0),
+            new PluginTiming("Hidden", 39, 0)));
+
+        Assert.Equal("Plugins 67 ms: A 30, B 20, C 12", Assert.Single(incidents).Detail);
+    }
+
+    [Fact]
+    public void LongFrameWithNothingMeasured_KeepsFrameDetail()
+    {
+        var engine = new Engine(new Thresholds(), "Culprit");
+
+        Assert.Equal("Frame", Assert.Single(engine.Process(Frame(150))).Detail);
+    }
+
+    [Fact]
     public void LongFrameWithAPluginStall_IsNotAlsoUnattributed()
     {
         var engine = new Engine(new Thresholds(), "Culprit");
