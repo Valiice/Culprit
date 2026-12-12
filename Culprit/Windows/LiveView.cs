@@ -1,7 +1,6 @@
 using System.Globalization;
 using Culprit.Core.Reporting;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 
 namespace Culprit.Windows;
@@ -10,19 +9,19 @@ internal sealed class LiveView
 {
     private const long RowRefreshMs = 250;
     private const double QuietAverageMs = 1.0;
-    private const ImGuiTableColumnFlags NumberColumn = ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.PreferSortDescending;
+    private const ImGuiTableColumnFlags NumberColumn = ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.PreferSortDescending;
 
     private static readonly Column[] Columns =
     [
-        new("Plugin", 0, ImGuiTableColumnFlags.WidthStretch, (a, b) => string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase)),
-        new("Draw last", 62, NumberColumn, By(r => r.LastDrawMs)),
-        new("Draw max", 62, NumberColumn, By(r => r.LongestDrawMs)),
-        new("Update last", 72, NumberColumn, By(r => r.LastUpdateMs)),
-        new("Update max", 72, NumberColumn, By(r => r.LongestUpdateMs)),
-        new("5 s avg", 52, NumberColumn, By(r => r.AverageMs)),
-        new("Errors", 46, NumberColumn, By(r => r.Errors)),
-        new("Incidents", 60, NumberColumn | ImGuiTableColumnFlags.DefaultSort, By(r => r.Incidents)),
-        new("Ignore", 46, ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoSort, null),
+        new("Plugin", 2.5f, ImGuiTableColumnFlags.WidthStretch, (a, b) => string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase)),
+        new("Draw last", 1f, NumberColumn, By(r => r.LastDrawMs)),
+        new("Draw max", 1f, NumberColumn, By(r => r.LongestDrawMs)),
+        new("Update last", 1.1f, NumberColumn, By(r => r.LastUpdateMs)),
+        new("Update max", 1.1f, NumberColumn, By(r => r.LongestUpdateMs)),
+        new("5 s avg", 0.9f, NumberColumn, By(r => r.AverageMs)),
+        new("Errors", 0.8f, NumberColumn, By(r => r.Errors)),
+        new("Incidents", 0.9f, NumberColumn | ImGuiTableColumnFlags.DefaultSort, By(r => r.Incidents)),
+        new("Ignore", 0.8f, ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.NoSort, null),
     ];
     private static readonly TimeSpan SaveMessageTime = TimeSpan.FromSeconds(5);
 
@@ -138,18 +137,17 @@ internal sealed class LiveView
         using var table = ImRaii.Table(
             "##live",
             Columns.Length,
-            ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.Sortable | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerV,
+            ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.Sortable | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerV,
             ImGui.GetContentRegionAvail());
         if (!table)
         {
             return;
         }
 
-        var scale = ImGuiHelpers.GlobalScale;
         ImGui.TableSetupScrollFreeze(0, 1);
         foreach (var column in Columns)
         {
-            ImGui.TableSetupColumn(column.Name, column.Flags, column.Width * scale);
+            ImGui.TableSetupColumn(column.Name, column.Flags, column.Weight);
         }
 
         ImGui.TableHeadersRow();
@@ -250,7 +248,7 @@ internal sealed class LiveView
         ImGui.TextColored(value == 0 ? Theme.Muted : Theme.Amber, text);
     }
 
-    private sealed record Column(string Name, float Width, ImGuiTableColumnFlags Flags, Comparison<ReportPluginRow>? Compare);
+    private sealed record Column(string Name, float Weight, ImGuiTableColumnFlags Flags, Comparison<ReportPluginRow>? Compare);
 
     private sealed class Row(ReportPluginRow data)
     {

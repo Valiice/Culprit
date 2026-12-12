@@ -48,22 +48,21 @@ internal sealed class IncidentsView
         using var table = ImRaii.Table(
             "##incidents",
             7,
-            ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerV,
+            ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerV,
             ImGui.GetContentRegionAvail());
         if (!table)
         {
             return;
         }
 
-        var scale = ImGuiHelpers.GlobalScale;
         ImGui.TableSetupScrollFreeze(0, 1);
-        ImGui.TableSetupColumn("Time", ImGuiTableColumnFlags.WidthFixed, 62 * scale);
-        ImGui.TableSetupColumn("Plugin", ImGuiTableColumnFlags.WidthFixed, 150 * scale);
-        ImGui.TableSetupColumn("Rule", ImGuiTableColumnFlags.WidthFixed, 100 * scale);
-        ImGui.TableSetupColumn("Value", ImGuiTableColumnFlags.WidthFixed, 52 * scale);
-        ImGui.TableSetupColumn("Limit", ImGuiTableColumnFlags.WidthFixed, 42 * scale);
-        ImGui.TableSetupColumn("Toast", ImGuiTableColumnFlags.WidthFixed, 40 * scale);
-        ImGui.TableSetupColumn("Detail", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableSetupColumn("Time", ImGuiTableColumnFlags.WidthStretch, 0.8f);
+        ImGui.TableSetupColumn("Plugin", ImGuiTableColumnFlags.WidthStretch, 1.8f);
+        ImGui.TableSetupColumn("Rule", ImGuiTableColumnFlags.WidthStretch, 1.3f);
+        ImGui.TableSetupColumn("Value", ImGuiTableColumnFlags.WidthStretch, 0.7f);
+        ImGui.TableSetupColumn("Limit", ImGuiTableColumnFlags.WidthStretch, 0.6f);
+        ImGui.TableSetupColumn("Toast", ImGuiTableColumnFlags.WidthStretch, 0.6f);
+        ImGui.TableSetupColumn("Detail", ImGuiTableColumnFlags.WidthStretch, 3.5f);
         ImGui.TableHeadersRow();
 
         foreach (var row in this.rows)
