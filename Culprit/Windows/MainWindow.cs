@@ -1,52 +1,151 @@
+using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 
 namespace Culprit.Windows;
 
 internal sealed class MainWindow : Window
 {
-    private readonly LiveTab liveTab;
-    private readonly IncidentsTab incidentsTab;
-    private readonly SettingsTab settingsTab;
+    public const float ListWidth = 720;
+    public const float ListHeight = 360;
+
+    private const string Title = "CULPRIT";
+    private const long StatusRefreshMs = 1000;
+
+    private readonly Sampler sampler;
+    private readonly Roster roster;
+    private readonly LiveView liveView;
+    private readonly IncidentsView incidentsView;
+    private readonly SettingsPanel settingsPanel;
+    private readonly List<(string Text, Vector4 Color, string? Hint)> pills = [];
+    private long nextStatusRefresh;
+    private bool showSettings;
+    private bool showIncidents;
 
     public MainWindow(Configuration config, Sampler sampler, Roster roster, ReportBuilder reports, DevLoop devLoop)
-        : base("Culprit###CulpritMain")
+        : base("Culprit###CulpritMain", Theme.CardFlags)
     {
-        this.liveTab = new LiveTab(config, sampler, roster, reports);
-        this.incidentsTab = new IncidentsTab(sampler, roster);
-        this.settingsTab = new SettingsTab(config, sampler, roster);
-        this.SizeConstraints = new WindowSizeConstraints
-        {
-            MinimumSize = new Vector2(640, 400),
-        };
+        this.sampler = sampler;
+        this.roster = roster;
+        this.liveView = new LiveView(config, sampler, reports);
+        this.incidentsView = new IncidentsView(sampler, roster);
+        this.settingsPanel = new SettingsPanel(config, sampler, roster, devLoop);
     }
+
+    public override void PreDraw() => Theme.PushWindow();
+
+    public override void PostDraw() => Theme.PopWindow();
 
     public override void Draw()
     {
-        if (!ImGui.BeginTabBar("##culpritTabs"))
+        var open = this.IsOpen;
+        if (Theme.Header(Title, ref open, "Hide. /culprit brings it back."))
         {
-            return;
+            this.showSettings = !this.showSettings;
         }
 
-        if (ImGui.BeginTabItem("Live"))
+        this.IsOpen = open;
+
+        if (this.showSettings)
         {
-            this.liveTab.Draw();
-            ImGui.EndTabItem();
+            this.settingsPanel.Draw();
+            ImGui.Spacing();
         }
 
-        if (ImGui.BeginTabItem("Incidents"))
+        this.DrawStatus();
+        ImGui.Spacing();
+        this.DrawViewSwitch();
+
+        if (this.showIncidents)
         {
-            this.incidentsTab.Draw();
-            ImGui.EndTabItem();
+            this.incidentsView.Draw();
+        }
+        else
+        {
+            this.liveView.Draw();
+        }
+    }
+
+    public static Vector2 ListSize => new Vector2(ListWidth, ListHeight) * ImGuiHelpers.GlobalScale;
+
+    private void DrawStatus()
+    {
+        var now = Environment.TickCount64;
+        if (now >= this.nextStatusRefresh)
+        {
+            this.nextStatusRefresh = now + StatusRefreshMs;
+            this.RefreshStatus();
         }
 
-        if (ImGui.BeginTabItem("Settings"))
+        for (var i = 0; i < this.pills.Count; i++)
         {
-            this.settingsTab.Draw();
-            ImGui.EndTabItem();
+            if (i > 0)
+            {
+                ImGui.SameLine();
+            }
+
+            var (text, color, hint) = this.pills[i];
+            Theme.Pill(text, color, hint);
+        }
+    }
+
+    private void RefreshStatus()
+    {
+        this.pills.Clear();
+        this.pills.Add(this.sampler.Paused ? ("paused", Theme.Amber, "Detection is paused. Resume on the Live view.") : ("running", Theme.Green, null));
+
+        foreach (var status in this.sampler.ProbeStatuses)
+        {
+            if (!status.Available)
+            {
+                this.pills.Add(($"{status.Name} unavailable", Theme.Red, status.Reason));
+            }
         }
 
-        ImGui.EndTabBar();
+        foreach (var warning in this.sampler.TrackingWarnings)
+        {
+            this.pills.Add(("tracking off", Theme.Amber, warning));
+        }
+
+        if (this.sampler.ReducedMode)
+        {
+            this.pills.Add(("reduced mode", Theme.Amber, "Some signals are missing. Dalamud's internals may have changed; hover the red pills for the reason."));
+        }
+
+        if (this.roster.Indexing)
+        {
+            this.pills.Add(("indexing", Theme.Blue, "Indexing plugin assemblies for attribution."));
+        }
+
+        var c = CultureInfo.InvariantCulture;
+        this.pills.Add((
+            string.Format(c, "GC {0:0} ms", this.sampler.GcTotalPauseMs),
+            Theme.Muted,
+            string.Format(c, "{0} gen2 collections, {1:0} ms total .NET garbage collection pause since the game started.", this.sampler.GcGen2Collections, this.sampler.GcTotalPauseMs)));
+    }
+
+    private void DrawViewSwitch()
+    {
+        using var colors = Theme.ControlColors();
+        using var style = Theme.ControlStyle();
+        if (ViewButton("Live", !this.showIncidents))
+        {
+            this.showIncidents = false;
+        }
+
+        ImGui.SameLine();
+        if (ViewButton("Incidents", this.showIncidents))
+        {
+            this.showIncidents = true;
+        }
+    }
+
+    private static bool ViewButton(string label, bool active)
+    {
+        using var color = ImRaii.PushColor(ImGuiCol.Button, active ? Theme.Pressed : Theme.Track);
+        return ImGui.Button(label);
     }
 }

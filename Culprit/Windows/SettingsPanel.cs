@@ -1,32 +1,41 @@
-using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Components;
+using Dalamud.Interface.Utility;
+using Dalamud.Interface.Utility.Raii;
 
 namespace Culprit.Windows;
 
-internal sealed class SettingsTab
+internal sealed class SettingsPanel
 {
     private readonly Configuration config;
     private readonly Sampler sampler;
-    private readonly Roster roster;
-    private float kofiButtonWidth;
+    private const float ItemWidth = 260;
 
-    public SettingsTab(Configuration config, Sampler sampler, Roster roster)
+    private static readonly string TraceHint =
+        $"Writes long frames, incidents, toast decisions and Dalamud hitch warnings to\n{Diagnostics.TracePath}\nfor debugging Culprit itself.";
+
+    private readonly Roster roster;
+    private readonly DevLoop devLoop;
+
+    public SettingsPanel(Configuration config, Sampler sampler, Roster roster, DevLoop devLoop)
     {
         this.config = config;
         this.sampler = sampler;
         this.roster = roster;
+        this.devLoop = devLoop;
     }
 
     public void Draw()
     {
-        this.DrawKofiButton();
+        using var colors = Theme.ControlColors();
+        using var style = Theme.ControlStyle();
+        using var width = ImRaii.ItemWidth(ItemWidth * ImGuiHelpers.GlobalScale);
 
         var changed = false;
         var applied = false;
 
-        ImGui.TextUnformatted("Detection");
+        ImGui.TextColored(Theme.Muted, "DETECTION");
 
         var stallMs = this.config.StallMs;
         if (SliderDouble("Stall (ms in one frame)", ref stallMs, 5, 500, "%.0f"))
@@ -101,7 +110,7 @@ internal sealed class SettingsTab
         }
 
         ImGui.Spacing();
-        ImGui.TextUnformatted("Alerts");
+        ImGui.TextColored(Theme.Muted, "ALERTS");
 
         var cooldown = this.config.CooldownMinutes;
         if (SliderDouble("Cooldown per plugin and rule (min)", ref cooldown, 0.1, 60, "%.1f"))
@@ -164,19 +173,34 @@ internal sealed class SettingsTab
             changed = true;
         }
 
-        Tooltip($"Writes long frames, incidents, toast decisions and Dalamud hitch warnings to\n{Diagnostics.TracePath}\nfor debugging Culprit itself.");
+        Tooltip(TraceHint);
+
+        var developerModeChanged = false;
+        if (Services.PluginInterface.IsDev)
+        {
+            var developer = this.config.DeveloperMode;
+            if (ImGui.Checkbox("Developer mode", ref developer))
+            {
+                this.config.DeveloperMode = developer;
+                developerModeChanged = true;
+                changed = true;
+            }
+
+            Tooltip("Writes snapshot.json and reads commands.txt in the config folder so Claude can analyse and steer Culprit.");
+        }
 
         ImGui.Spacing();
-        ImGui.TextUnformatted("Ignored plugins");
+        ImGui.TextColored(Theme.Muted, "IGNORED PLUGINS");
         if (this.config.IgnoredPlugins.Count == 0)
         {
-            ImGui.TextDisabled("None. Tick Ignore on the Live tab to add one.");
+            ImGui.TextColored(Theme.Muted, "None. Tick Ignore on the Live view to add one.");
         }
 
         string? remove = null;
         foreach (var name in this.config.IgnoredPlugins)
         {
-            if (ImGuiComponents.IconButton($"##remove{name}", FontAwesomeIcon.Times))
+            using var id = ImRaii.PushId(name);
+            if (ImGuiComponents.IconButton("##remove", FontAwesomeIcon.Times))
             {
                 remove = name;
             }
@@ -195,6 +219,11 @@ internal sealed class SettingsTab
         {
             this.config.Save();
             this.sampler.ApplyConfig();
+        }
+
+        if (developerModeChanged)
+        {
+            this.devLoop.SetEnabled(this.config.DeveloperMode);
         }
         else if (applied)
         {
@@ -232,25 +261,5 @@ internal sealed class SettingsTab
         {
             ImGui.SetTooltip(text);
         }
-    }
-
-    private void DrawKofiButton()
-    {
-        var startPos = ImGui.GetCursorPos();
-        var available = ImGui.GetContentRegionAvail().X;
-        ImGui.SetCursorPosX(startPos.X + available - this.kofiButtonWidth);
-
-        if (ImGuiComponents.IconButtonWithText(
-                FontAwesomeIcon.Coffee,
-                "Support",
-                new Vector4(1.0f, 0.35f, 0.35f, 0.9f),
-                new Vector4(1.0f, 0.25f, 0.25f, 1.0f),
-                new Vector4(1.0f, 0.35f, 0.35f, 0.75f)))
-        {
-            Dalamud.Utility.Util.OpenLink("https://ko-fi.com/valiice");
-        }
-
-        this.kofiButtonWidth = ImGui.GetItemRectSize().X;
-        ImGui.SetCursorPos(startPos);
     }
 }

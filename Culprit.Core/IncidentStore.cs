@@ -19,8 +19,11 @@ public sealed class IncidentStore
 
     public int Count => this.incidents.Count;
 
+    public int Version { get; private set; }
+
     public void Add(Incident incident)
     {
+        this.Version++;
         this.incidents.Add(incident);
         if (this.incidents.Count > Capacity)
         {
@@ -55,6 +58,7 @@ public sealed class IncidentStore
 
     public void Reset()
     {
+        this.Version++;
         this.incidents.Clear();
         this.counters.Clear();
     }

@@ -12,6 +12,31 @@ public class IncidentStoreTests
         new(T0.AddSeconds(n), plugin, IncidentRule.Stall, n, 20, "Draw");
 
     [Fact]
+    public void Version_ChangesOnEveryAddEvenWhenFull()
+    {
+        var store = new IncidentStore();
+        for (var i = 0; i < IncidentStore.Capacity; i++)
+        {
+            store.Add(Stall("A", i));
+        }
+
+        var before = store.Version;
+        store.Add(Stall("A", 999));
+
+        Assert.NotEqual(before, store.Version);
+    }
+
+    [Fact]
+    public void Version_ChangesOnReset()
+    {
+        var store = new IncidentStore();
+        var before = store.Version;
+        store.Reset();
+
+        Assert.NotEqual(before, store.Version);
+    }
+
+    [Fact]
     public void NewestFirst_ReturnsReverseInsertionOrder()
     {
         var store = new IncidentStore();
