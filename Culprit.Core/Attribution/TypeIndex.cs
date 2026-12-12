@@ -9,14 +9,15 @@ namespace Culprit.Core.Attribution;
 public sealed class TypeIndex
 {
     private readonly Dictionary<string, string> map = new(StringComparer.Ordinal);
-    private readonly HashSet<string> ambiguous = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SortedSet<string>> ambiguous = new(StringComparer.Ordinal);
 
     public int Count => this.map.Count;
 
     public void Add(string typeFullName, string internalName)
     {
-        if (this.ambiguous.Contains(typeFullName))
+        if (this.ambiguous.TryGetValue(typeFullName, out var owners))
         {
+            owners.Add(internalName);
             return;
         }
 
@@ -28,7 +29,7 @@ public sealed class TypeIndex
             }
 
             this.map.Remove(typeFullName);
-            this.ambiguous.Add(typeFullName);
+            this.ambiguous[typeFullName] = new SortedSet<string>(StringComparer.Ordinal) { existing, internalName };
             return;
         }
 
@@ -42,7 +43,10 @@ public sealed class TypeIndex
     }
 
     public string? ResolveType(string typeFullName) =>
-        this.ambiguous.Contains(typeFullName) ? null : this.map.GetValueOrDefault(typeFullName);
+        this.ambiguous.ContainsKey(typeFullName) ? null : this.map.GetValueOrDefault(typeFullName);
+
+    public string? Owner(string typeFullName) =>
+        this.ambiguous.TryGetValue(typeFullName, out var owners) ? string.Join(" or ", owners) : this.map.GetValueOrDefault(typeFullName);
 
     public string? ResolveHandlerKey(string handlerKey) =>
         HandlerKeyParser.TypeName(handlerKey) is { } typeName ? this.ResolveType(typeName) : null;

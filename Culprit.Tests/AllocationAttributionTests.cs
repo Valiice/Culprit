@@ -39,4 +39,15 @@ public class AllocationAttributionTests
 
         Assert.Equal([(AllocationAttribution.Shared, 550L), ("Penumbra", 300L), ("IINACT", 200L)], result);
     }
+
+    [Fact]
+    public void TopShared_ListsUnresolvedTypesBySize()
+    {
+        var result = AllocationAttribution.TopShared(
+            [("System.String", 500L), ("Moodles.Status", 400L), ("System.Byte[]", 700L), ("X", 1L)],
+            t => t == "Moodles.Status" ? "Moodles" : null,
+            2);
+
+        Assert.Equal([("System.Byte[]", 700L), ("System.String", 500L)], result);
+    }
 }

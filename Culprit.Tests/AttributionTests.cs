@@ -184,4 +184,18 @@ public class AttributionTests
         Assert.Equal(kind, parsed.Kind);
         Assert.Equal(target, parsed.Target);
     }
+
+    [Fact]
+    public void TypeIndex_Owner_NamesEveryCandidateOfASharedType()
+    {
+        var index = new TypeIndex();
+        index.Add("Penumbra.GameData.Actors.ActorIdentifier", "Penumbra");
+        index.Add("Penumbra.GameData.Actors.ActorIdentifier", "Glamourer");
+        index.Add("Moodles.Status", "Moodles");
+
+        Assert.Equal("Glamourer or Penumbra", index.Owner("Penumbra.GameData.Actors.ActorIdentifier"));
+        Assert.Equal("Moodles", index.Owner("Moodles.Status"));
+        Assert.Null(index.Owner("System.String"));
+        Assert.Null(index.ResolveType("Penumbra.GameData.Actors.ActorIdentifier"));
+    }
 }

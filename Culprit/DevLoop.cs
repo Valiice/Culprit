@@ -13,6 +13,7 @@ internal sealed class DevLoop : IDisposable
     private const int ReadRetryDelayMs = 50;
     private const int TopAllocationOwners = 15;
     private const int TracedAllocationOwners = 8;
+    private const int TopSharedTypes = 5;
     private const double BytesPerMegabyte = 1024 * 1024;
     private static readonly TimeSpan SnapshotInterval = TimeSpan.FromSeconds(60);
 
@@ -217,7 +218,7 @@ internal sealed class DevLoop : IDisposable
 
     private void WriteSnapshot(DateTime now)
     {
-        var allocations = this.AllocationsSinceLastSnapshot(now);
+        var (allocations, sharedTypes) = this.AllocationsSinceLastSnapshot(now);
         var s = this.sampler;
         Snapshot.Write(new Snapshot.Data(
             now,
@@ -233,27 +234,36 @@ internal sealed class DevLoop : IDisposable
             this.roster.HandlerMap.AmbiguousKeys.Order(StringComparer.Ordinal).ToList(),
             s.GcGen2Collections,
             s.GcTotalPauseMs,
-            allocations));
+            allocations,
+            sharedTypes));
     }
 
-    private IReadOnlyList<Snapshot.Allocation> AllocationsSinceLastSnapshot(DateTime now)
+    private (IReadOnlyList<Snapshot.Allocation> Owners, IReadOnlyList<Snapshot.Allocation> SharedTypes) AllocationsSinceLastSnapshot(DateTime now)
     {
         var seconds = (now - this.lastSnapshot).TotalSeconds;
         this.lastSnapshot = now;
         if (this.gcListener is not { } listener || seconds <= 0 || seconds > SnapshotInterval.TotalSeconds * 2)
         {
             this.gcListener?.TakeWindow();
-            return [];
+            return ([], []);
         }
 
-        var byOwner = AllocationAttribution.ByOwner(listener.TakeWindow(), this.roster.TypeIndex.ResolveType);
-        var result = byOwner
+        var window = listener.TakeWindow();
+        var owners = AllocationAttribution.ByOwner(window, this.roster.TypeIndex.Owner)
             .Take(TopAllocationOwners)
-            .Select(o => new Snapshot.Allocation(o.Owner, Math.Round(o.Bytes / BytesPerMegabyte / seconds, 2)))
+            .Select(o => new Snapshot.Allocation(o.Owner, Rate(o.Bytes, seconds)))
             .ToList();
-        Diagnostics.Event(string.Create(
-            CultureInfo.InvariantCulture,
-            $"ALLOC {seconds:0}s MB/s [{string.Join(", ", result.Take(TracedAllocationOwners).Select(a => string.Create(CultureInfo.InvariantCulture, $"{a.Owner} {a.MegabytesPerSecond:0.0}")))}]"));
-        return result;
+        var shared = AllocationAttribution.TopShared(window, this.roster.TypeIndex.Owner, TopSharedTypes)
+            .Select(t => new Snapshot.Allocation(t.Type, Rate(t.Bytes, seconds)))
+            .ToList();
+        Diagnostics.Event($"ALLOC {Format(seconds, "0")}s MB/s [{Join(owners.Take(TracedAllocationOwners))}] shared=[{Join(shared)}]");
+        return (owners, shared);
     }
+
+    private static double Rate(long bytes, double seconds) => Math.Round(bytes / BytesPerMegabyte / seconds, 2);
+
+    private static string Format(double value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
+
+    private static string Join(IEnumerable<Snapshot.Allocation> allocations) =>
+        string.Join(", ", allocations.Select(a => $"{a.Owner} {Format(a.MegabytesPerSecond, "0.0")}"));
 }

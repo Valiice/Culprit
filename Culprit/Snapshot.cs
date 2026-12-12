@@ -48,5 +48,6 @@ internal static class Snapshot
         IReadOnlyList<string> AmbiguousHandlers,
         int GcGen2Collections,
         double GcTotalPauseMs,
-        IReadOnlyList<Allocation> Allocations);
+        IReadOnlyList<Allocation> Allocations,
+        IReadOnlyList<Allocation> SharedTypes);
 }
