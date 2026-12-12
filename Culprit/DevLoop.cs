@@ -17,6 +17,7 @@ internal sealed class DevLoop : IDisposable
     private readonly ReportBuilder reports;
     private readonly Roster roster;
     private readonly ConcurrentQueue<string> pending = new();
+    private readonly Lock readGate = new();
     private FileSystemWatcher? watcher;
     private DateTime nextSnapshot;
 
@@ -49,13 +50,15 @@ internal sealed class DevLoop : IDisposable
         this.watcher = new FileSystemWatcher(directory, CommandFile);
         this.watcher.Created += this.OnFileEvent;
         this.watcher.Changed += this.OnFileEvent;
+        this.watcher.Renamed += this.OnFileEvent;
         this.watcher.EnableRaisingEvents = true;
         this.sampler.CollectFrameTimes = true;
         Services.Framework.Update += this.OnUpdate;
         Diagnostics.Event($"DEV on, watching {Path.Combine(directory, CommandFile)}");
 
-        // A command file written while Culprit was unloaded is picked up now.
-        this.ReadCommands(Path.Combine(directory, CommandFile));
+        // A command file written while Culprit was unloaded is picked up now, off the game thread because reads retry.
+        var path = Path.Combine(directory, CommandFile);
+        Task.Run(() => this.ReadCommands(path));
         this.nextSnapshot = DateTime.MinValue;
     }
 
@@ -71,6 +74,7 @@ internal sealed class DevLoop : IDisposable
         w.EnableRaisingEvents = false;
         w.Created -= this.OnFileEvent;
         w.Changed -= this.OnFileEvent;
+        w.Renamed -= this.OnFileEvent;
         w.Dispose();
         this.watcher = null;
     }
@@ -79,11 +83,28 @@ internal sealed class DevLoop : IDisposable
 
     private void ReadCommands(string path)
     {
+        // The watcher and the startup read can overlap; one reader at a time keeps a command from running twice.
+        lock (this.readGate)
+        {
+            this.ReadCommandsLocked(path);
+        }
+    }
+
+    private void ReadCommandsLocked(string path)
+    {
         for (var attempt = 1; attempt <= ReadAttempts; attempt++)
         {
             try
             {
                 var text = File.ReadAllText(path);
+
+                // Writers can still be mid-write when Created fires; a complete file ends with a newline.
+                if (!DevCommandParser.IsComplete(text) && attempt < ReadAttempts)
+                {
+                    Thread.Sleep(ReadRetryDelayMs);
+                    continue;
+                }
+
                 File.Delete(path);
                 foreach (var line in DevCommandParser.Lines(text))
                 {
@@ -136,6 +157,7 @@ internal sealed class DevLoop : IDisposable
         switch (command.Kind)
         {
             case DevCommandKind.Snapshot:
+                this.nextSnapshot = DateTime.UtcNow + SnapshotInterval;
                 this.WriteSnapshot(DateTime.UtcNow);
                 return Snapshot.FilePath;
             case DevCommandKind.Mark:

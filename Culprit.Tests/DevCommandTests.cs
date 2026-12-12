@@ -41,4 +41,17 @@ public class DevCommandTests
     [InlineData("reset", DevCommandKind.Reset)]
     [InlineData("REPORT", DevCommandKind.Report)]
     public void Parse_PlainCommands(string line, DevCommandKind kind) => Assert.Equal(new DevCommand(kind), DevCommandParser.Parse(line));
+
+    [Theory]
+    [InlineData("set stall nan")]
+    [InlineData("set stall Infinity")]
+    [InlineData("set stall -infinity")]
+    public void Parse_SetRejectsNonFinite(string line) => Assert.Throws<FormatException>(() => DevCommandParser.Parse(line));
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("set stall 4", false)]
+    [InlineData("set stall 40\n", true)]
+    [InlineData("snapshot\r\n", true)]
+    public void IsComplete_RequiresTrailingNewline(string text, bool complete) => Assert.Equal(complete, DevCommandParser.IsComplete(text));
 }

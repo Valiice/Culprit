@@ -26,6 +26,8 @@ public static class DevCommandParser
     public static IReadOnlyList<string> Lines(string fileText) =>
         fileText.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
 
+    public static bool IsComplete(string fileText) => fileText.EndsWith('\n');
+
     public static DevCommand Parse(string line)
     {
         var parts = line.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
@@ -59,7 +61,7 @@ public static class DevCommandParser
             throw new FormatException($"unknown setting '{parts[0]}', known: {string.Join(", ", SettingKeys)}");
         }
 
-        if (!double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+        if (!double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var value) || !double.IsFinite(value))
         {
             throw new FormatException($"'{parts[1]}' is not a number");
         }

@@ -14,13 +14,14 @@ internal static class Snapshot
 
     public static void Write(Data data)
     {
+        var path = FilePath;
+        var temp = $"{path}.{Guid.NewGuid():N}.tmp";
         Task.Run(() =>
         {
             try
             {
-                var temp = FilePath + ".tmp";
                 File.WriteAllText(temp, JsonSerializer.Serialize(data, Options));
-                File.Move(temp, FilePath, overwrite: true);
+                File.Move(temp, path, overwrite: true);
             }
             catch (Exception e)
             {
