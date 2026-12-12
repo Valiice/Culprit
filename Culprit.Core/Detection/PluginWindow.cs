@@ -8,7 +8,7 @@ public sealed class PluginWindow
 {
     private readonly List<double> samples = [];
     private readonly Queue<DateTime> errors = new();
-    private readonly Dictionary<string, DateTime> lastStallAt = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (DateTime At, double Ms)> lastStall = new(StringComparer.Ordinal);
     private DateTime? windowStart;
     private double lastCompletedAverage;
 
@@ -112,14 +112,14 @@ public sealed class PluginWindow
     /// cannot flood the incident log: returns true and records now at most once per second per
     /// source, false otherwise.
     /// </summary>
-    public bool ShouldEmitStall(string source, DateTime now)
+    public bool ShouldEmitStall(string source, DateTime now, double ms)
     {
-        if (this.lastStallAt.TryGetValue(source, out var last) && (now - last).TotalSeconds < 1)
+        if (this.lastStall.TryGetValue(source, out var last) && (now - last.At).TotalSeconds < 1 && ms <= last.Ms)
         {
             return false;
         }
 
-        this.lastStallAt[source] = now;
+        this.lastStall[source] = (now, ms);
         return true;
     }
 }

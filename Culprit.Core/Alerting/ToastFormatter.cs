@@ -35,6 +35,7 @@ public static class ToastFormatter
     {
         "Draw" => "while drawing its window",
         "Update" => "while doing its background work",
+        Engine.CombinedSource => "while drawing its window and doing its background work",
         _ => "in " + source,
     };
 

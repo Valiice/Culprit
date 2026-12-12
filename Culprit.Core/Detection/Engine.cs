@@ -24,6 +24,8 @@ public sealed class Engine
     public const string GcPauseDetailPrefix = "GC pause";
 
     public const string PluginsDetailPrefix = "Plugins";
+
+    public const string CombinedSource = "Draw+Update";
     private const double NamedContributorMs = 0.5;
     private const int NamedContributors = 3;
 
@@ -90,7 +92,8 @@ public sealed class Engine
                 continue;
             }
 
-            var isStall = timing.DrawMs > t.StallMs || timing.UpdateMs > t.StallMs;
+            var combinedMs = timing.DrawMs + timing.UpdateMs;
+            var isStall = combinedMs > t.StallMs;
             window.AddTiming(sample.Timestamp, timing.DrawMs, timing.UpdateMs, includeInAverage: !isStall);
             var due = window.CompleteWindowIfDue(sample.Timestamp, t.SustainedWindowSeconds);
 
@@ -102,7 +105,7 @@ public sealed class Engine
             if (timing.DrawMs > t.StallMs)
             {
                 anyStall = true;
-                if (window.ShouldEmitStall("Draw", sample.Timestamp))
+                if (window.ShouldEmitStall("Draw", sample.Timestamp, timing.DrawMs))
                 {
                     (incidents ??= []).Add(new Incident(sample.Timestamp, timing.InternalName, IncidentRule.Stall, timing.DrawMs, t.StallMs, "Draw"));
                 }
@@ -111,9 +114,18 @@ public sealed class Engine
             if (timing.UpdateMs > t.StallMs)
             {
                 anyStall = true;
-                if (window.ShouldEmitStall("Update", sample.Timestamp))
+                if (window.ShouldEmitStall("Update", sample.Timestamp, timing.UpdateMs))
                 {
                     (incidents ??= []).Add(new Incident(sample.Timestamp, timing.InternalName, IncidentRule.Stall, timing.UpdateMs, t.StallMs, "Update"));
+                }
+            }
+
+            if (isStall && timing.DrawMs <= t.StallMs && timing.UpdateMs <= t.StallMs)
+            {
+                anyStall = true;
+                if (window.ShouldEmitStall(CombinedSource, sample.Timestamp, combinedMs))
+                {
+                    (incidents ??= []).Add(new Incident(sample.Timestamp, timing.InternalName, IncidentRule.Stall, combinedMs, t.StallMs, CombinedSource));
                 }
             }
 

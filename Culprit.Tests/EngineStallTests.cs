@@ -81,7 +81,7 @@ public class EngineStallTests
     {
         var engine = new Engine(new Thresholds(StallMs: 20), "Culprit");
 
-        var incidents = engine.Process(Frame(10, new PluginTiming("Fine", 20, 20)));
+        var incidents = engine.Process(Frame(10, new PluginTiming("Fine", 20, 0)));
 
         Assert.Empty(incidents);
     }
@@ -230,5 +230,49 @@ public class EngineStallTests
         incidents.AddRange(engine.Process(new FrameSample(T0.AddSeconds(1.1), 30, [new PluginTiming("Heavy", 30, 0)], 0)));
 
         Assert.Equal(2, incidents.Count(i => i.Rule == IncidentRule.Stall));
+    }
+
+    [Fact]
+    public void BiggerStallInTheSameSecond_IsRecordedToo()
+    {
+        var engine = new Engine(new Thresholds(), "Culprit");
+
+        engine.Process(new FrameSample(T0, 60, [new PluginTiming("A", 56, 0)], 0));
+        var incident = Assert.Single(engine.Process(new FrameSample(T0.AddMilliseconds(240), 240, [new PluginTiming("A", 234, 0)], 0)));
+
+        Assert.Equal(234, incident.Value);
+    }
+
+    [Fact]
+    public void SmallerStallInTheSameSecond_StaysPartOfTheBurst()
+    {
+        var engine = new Engine(new Thresholds(), "Culprit");
+
+        engine.Process(new FrameSample(T0, 240, [new PluginTiming("A", 234, 0)], 0));
+
+        Assert.Empty(engine.Process(new FrameSample(T0.AddMilliseconds(240), 60, [new PluginTiming("A", 56, 0)], 0)));
+    }
+
+    [Fact]
+    public void DrawAndUpdateTogetherOverTheLimit_IsAStall()
+    {
+        var engine = new Engine(new Thresholds(), "Culprit");
+
+        var incident = Assert.Single(engine.Process(Frame(106.6, new PluginTiming("A", 21.8, 27.7))));
+
+        Assert.Equal(IncidentRule.Stall, incident.Rule);
+        Assert.Equal("A", incident.InternalName);
+        Assert.Equal(49.5, incident.Value, 1);
+        Assert.Equal("Draw+Update", incident.Detail);
+    }
+
+    [Fact]
+    public void DrawOverTheLimit_IsNotAlsoCountedAsCombined()
+    {
+        var engine = new Engine(new Thresholds(), "Culprit");
+
+        var incident = Assert.Single(engine.Process(Frame(80, new PluginTiming("A", 50, 10))));
+
+        Assert.Equal("Draw", incident.Detail);
     }
 }

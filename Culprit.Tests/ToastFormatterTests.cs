@@ -37,6 +37,14 @@ public class ToastFormatterTests
     }
 
     [Fact]
+    public void Body_StallAcrossDrawAndUpdate()
+    {
+        var i = new Incident(T0, "P", IncidentRule.Stall, 49.5, 40, "Draw+Update");
+
+        Assert.Equal("Froze the game for 50 ms while drawing its window and doing its background work (limit 40 ms)", ToastFormatter.Body(i, T, 0));
+    }
+
+    [Fact]
     public void Body_Sustained()
     {
         var i = new Incident(T0, "P", IncidentRule.Sustained, 4.12, 3, "5 s window");
