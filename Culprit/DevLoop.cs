@@ -253,7 +253,7 @@ internal sealed class DevLoop : IDisposable
             .ToList();
         Diagnostics.Event(string.Create(
             CultureInfo.InvariantCulture,
-            $"ALLOC {seconds:0}s MB/s [{string.Join(", ", result.Take(TracedAllocationOwners).Select(a => $"{a.Owner} {a.MegabytesPerSecond:0.0}"))}]"));
+            $"ALLOC {seconds:0}s MB/s [{string.Join(", ", result.Take(TracedAllocationOwners).Select(a => string.Create(CultureInfo.InvariantCulture, $"{a.Owner} {a.MegabytesPerSecond:0.0}")))}]"));
         return result;
     }
 }
