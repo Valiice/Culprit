@@ -13,15 +13,15 @@ internal sealed class LiveView
 
     private static readonly TableColumn<ReportPluginRow>[] Columns =
     [
-        new("Plugin", 2.5f, ImGuiTableColumnFlags.WidthStretch, (a, b) => string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase)),
-        new("Draw last", 1f, NumberColumn, By(r => r.LastDrawMs)),
-        new("Draw max", 1f, NumberColumn, By(r => r.LongestDrawMs)),
-        new("Update last", 1.1f, NumberColumn, By(r => r.LastUpdateMs)),
-        new("Update max", 1.1f, NumberColumn, By(r => r.LongestUpdateMs)),
-        new("5 s avg", 0.9f, NumberColumn, By(r => r.AverageMs)),
-        new("Errors", 0.8f, NumberColumn, By(r => r.Errors)),
-        new("Incidents", 0.9f, NumberColumn | ImGuiTableColumnFlags.DefaultSort, By(r => r.Incidents)),
-        new("Ignore", 0.8f, ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.NoSort, null),
+        new("Plugin", 2.5f, ImGuiTableColumnFlags.WidthStretch, (a, b) => string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase), "The plugin. Click any column header to sort by it."),
+        new("Draw last", 1f, NumberColumn, By(r => r.LastDrawMs), "Milliseconds the plugin spent drawing its windows and overlays in the last frame.\nAt 60 FPS the whole game gets about 16 ms per frame."),
+        new("Draw max", 1f, NumberColumn, By(r => r.LongestDrawMs), "The longest single draw since the counters were reset.\nA big number here means the plugin froze the game at least once."),
+        new("Update last", 1.1f, NumberColumn, By(r => r.LastUpdateMs), "Milliseconds the plugin spent on its background work in the last frame."),
+        new("Update max", 1.1f, NumberColumn, By(r => r.LongestUpdateMs), "The longest single update since the counters were reset.\nA big number here means the plugin froze the game at least once."),
+        new("5 s avg", 0.9f, NumberColumn, By(r => r.AverageMs), "Average cost per frame over the last 5 seconds, drawing and background work together.\nA plugin that stays above 1 ms costs you frame rate all the time."),
+        new("Errors", 0.8f, NumberColumn, By(r => r.Errors), "Errors this plugin wrote to the Dalamud log since the counters were reset."),
+        new("Incidents", 0.9f, NumberColumn | ImGuiTableColumnFlags.DefaultSort, By(r => r.Incidents), "How many times Culprit caught this plugin slowing the game.\nThe Incidents view lists each one."),
+        new("Ignore", 0.8f, ImGuiTableColumnFlags.WidthStretch | ImGuiTableColumnFlags.NoSort, null, "Tick to stop Culprit warning you about this plugin.\nUntick it here or remove it in settings to undo."),
     ];
     private static readonly TimeSpan SaveMessageTime = TimeSpan.FromSeconds(5);
 
@@ -59,12 +59,16 @@ internal sealed class LiveView
             this.sampler.Paused = !this.sampler.Paused;
         }
 
+        Hint("Stop or restart watching. Nothing is measured or recorded while paused.");
+
         ImGui.SameLine();
         if (ImGui.Button("Reset counters"))
         {
             this.sampler.Reset();
             this.nextRowRefresh = 0;
         }
+
+        Hint("Clear the maximums, error counts and incident list, and start measuring fresh.");
 
         ImGui.SameLine();
         if (ImGui.Button("Copy report"))
@@ -76,11 +80,15 @@ internal sealed class LiveView
             });
         }
 
+        Hint("Copy a text report to paste into a bug report for a plugin's author.");
+
         ImGui.SameLine();
         if (ImGui.Button("Save report"))
         {
             this.RunReport(() => $"Saved to {this.reports.Save()}");
         }
+
+        Hint("Save the same report as a text file in Culprit's config folder.");
 
         ImGui.SameLine();
         var showAll = this.config.ShowAllPlugins;
@@ -91,14 +99,19 @@ internal sealed class LiveView
             this.nextRowRefresh = 0;
         }
 
-        if (ImGui.IsItemHovered())
-        {
-            ImGui.SetTooltip("Off: only plugins with an incident, an error, or a 5 s average of 1 ms or more are listed.");
-        }
+        Hint("Off: only plugins with an incident, an error, or a 5 s average of 1 ms or more are listed.");
 
         if (this.savedAt is { } at && DateTime.UtcNow - at < SaveMessageTime && this.savedMessage is { } message)
         {
             ImGui.TextColored(this.saveFailed ? Theme.Red : Theme.Muted, message);
+        }
+    }
+
+    private static void Hint(string text)
+    {
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip(text);
         }
     }
 

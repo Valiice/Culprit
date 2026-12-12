@@ -17,12 +17,12 @@ internal sealed class IncidentsView
     private static readonly TableColumn<Row>[] Columns =
     [
         new("Time", 0.8f),
-        new("Plugin", 1.8f),
-        new("Rule", 1.3f),
-        new("Value", 0.7f),
-        new("Limit", 0.6f),
-        new("Toast", 0.6f),
-        new("Detail", 3.5f),
+        new("Plugin", 1.8f, Hint: "The plugin Culprit blames. \"no plugin\" means the frame was slow but no single plugin was over the limit."),
+        new("Rule", 1.3f, Hint: "Why it was recorded. Hover a label for what it means."),
+        new("Value", 0.7f, Hint: "What was measured: milliseconds, or a number of errors."),
+        new("Limit", 0.6f, Hint: "The setting it went over."),
+        new("Pop-up", 0.6f, Hint: "Whether Culprit showed you a pop-up for it."),
+        new("Detail", 3.5f, Hint: "Extra context, such as which part of the plugin or which plugins added up."),
     ];
 
     private readonly Sampler sampler;
@@ -79,7 +79,7 @@ internal sealed class IncidentsView
             ImGui.TableNextColumn();
             ImGui.TextColored(row.Incident.InternalName is null ? Theme.Muted : Theme.Bright, row.Name);
             ImGui.TableNextColumn();
-            Theme.Pill(row.Rule, RuleColor(row.Incident.Rule));
+            Theme.Pill(row.Rule, RuleColor(row.Incident.Rule), RuleHint(row.Incident.Rule));
             ImGui.TableNextColumn();
             ImGui.TextColored(Theme.Bright, row.Value);
             ImGui.TableNextColumn();
@@ -88,7 +88,7 @@ internal sealed class IncidentsView
             ImGui.TextColored(row.Incident.Notified ? Theme.Bright : Theme.Muted, row.Incident.Notified ? "yes" : "no");
             if (ImGui.IsItemHovered())
             {
-                ImGui.SetTooltip(row.Incident.Notified ? "Shown as a toast" : "Logged only (cooldown, mute, or unattributed)");
+                ImGui.SetTooltip(row.Incident.Notified ? "Shown as a pop-up" : "Recorded only: muted, too soon after the last pop-up, or no plugin to blame");
             }
 
             ImGui.TableNextColumn();
@@ -131,8 +131,17 @@ internal sealed class IncidentsView
         IncidentRule.Stall => "Stall",
         IncidentRule.Sustained => "Sustained",
         IncidentRule.Errors => "Errors",
-        IncidentRule.UnattributedStall => "Unattributed",
+        IncidentRule.UnattributedStall => "No plugin",
         _ => rule.ToString(),
+    };
+
+    private static string? RuleHint(IncidentRule rule) => rule switch
+    {
+        IncidentRule.Stall => "One frame where this plugin took longer than the stall limit: a freeze you can see.",
+        IncidentRule.Sustained => "This plugin's average cost stayed above the sustained limit: a constant drag on your frame rate.",
+        IncidentRule.Errors => "This plugin wrote many errors to the log in a short time.",
+        IncidentRule.UnattributedStall => "A long frame where no single plugin was over the limit. Usually a loading screen, the game itself, or a memory cleanup.",
+        _ => null,
     };
 
     private static string AsText(IEnumerable<Row> rows)

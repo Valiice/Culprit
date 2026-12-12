@@ -13,7 +13,7 @@ internal sealed class SettingsPanel
     private const float ItemWidth = 260;
 
     private static readonly string TraceHint =
-        $"Writes long frames, incidents, toast decisions and Dalamud hitch warnings to\n{Diagnostics.TracePath}\nfor debugging Culprit itself.";
+        $"Only needed when reporting a problem with Culprit itself.\nWrites a detailed log to\n{Diagnostics.TracePath}";
 
     private readonly Roster roster;
     private readonly DevLoop devLoop;
@@ -44,6 +44,8 @@ internal sealed class SettingsPanel
             applied = true;
         }
 
+        Tooltip("Warn when one plugin takes longer than this in a single frame.\nAt 60 FPS a whole frame is about 16 ms, so 40 ms is a hitch you can see.");
+
         if (ImGui.IsItemDeactivatedAfterEdit())
         {
             changed = true;
@@ -55,6 +57,8 @@ internal sealed class SettingsPanel
             this.config.SustainedMs = sustainedMs;
             applied = true;
         }
+
+        Tooltip("Warn when a plugin costs this much every frame on average.\nSmall costs add up: 3 ms every frame is a fifth of a frame at 60 FPS.");
 
         if (ImGui.IsItemDeactivatedAfterEdit())
         {
@@ -68,6 +72,8 @@ internal sealed class SettingsPanel
             applied = true;
         }
 
+        Tooltip("How many seconds the sustained average covers.");
+
         if (ImGui.IsItemDeactivatedAfterEdit())
         {
             changed = true;
@@ -79,6 +85,8 @@ internal sealed class SettingsPanel
             this.config.ErrorCount = errorCount;
             applied = true;
         }
+
+        Tooltip("Warn when a plugin writes this many errors to the Dalamud log within the error window.");
 
         if (ImGui.IsItemDeactivatedAfterEdit())
         {
@@ -92,17 +100,21 @@ internal sealed class SettingsPanel
             applied = true;
         }
 
+        Tooltip("How many seconds the error count covers.");
+
         if (ImGui.IsItemDeactivatedAfterEdit())
         {
             changed = true;
         }
 
         var unattributedMs = this.config.UnattributedMs;
-        if (SliderDouble("Unattributed frame (ms)", ref unattributedMs, 20, 1000, "%.0f"))
+        if (SliderDouble("Slow frame, no plugin (ms)", ref unattributedMs, 20, 1000, "%.0f"))
         {
             this.config.UnattributedMs = unattributedMs;
             applied = true;
         }
+
+        Tooltip("Record any frame this long, even when no single plugin was over the stall limit.\nThese are usually loading screens, the game itself, or a memory cleanup.");
 
         if (ImGui.IsItemDeactivatedAfterEdit())
         {
@@ -113,11 +125,13 @@ internal sealed class SettingsPanel
         ImGui.TextColored(Theme.Muted, "ALERTS");
 
         var cooldown = this.config.CooldownMinutes;
-        if (SliderDouble("Cooldown per plugin and rule (min)", ref cooldown, 0.1, 60, "%.1f"))
+        if (SliderDouble("Pop-up cooldown (min)", ref cooldown, 0.1, 60, "%.1f"))
         {
             this.config.CooldownMinutes = cooldown;
             applied = true;
         }
+
+        Tooltip("After a pop-up about a plugin, wait this long before another pop-up about the same plugin and problem.");
 
         if (ImGui.IsItemDeactivatedAfterEdit())
         {
@@ -131,7 +145,7 @@ internal sealed class SettingsPanel
             changed = true;
         }
 
-        Tooltip("Off: a plugin must stall or drain twice within the repeat window before you get a toast, so one-off costs like opening a window stay quiet. Every incident is still recorded on the Incidents tab.");
+        Tooltip("Off: a plugin must slow the game twice within the repeat window before you get a pop-up,\nso one-off costs like opening a window stay quiet. Every incident is still listed on the Incidents view.");
 
         if (!warnOnFirstIncident)
         {
@@ -142,6 +156,8 @@ internal sealed class SettingsPanel
                 applied = true;
             }
 
+            Tooltip("How close together the two incidents must be to get a pop-up.");
+
             if (ImGui.IsItemDeactivatedAfterEdit())
             {
                 changed = true;
@@ -149,13 +165,13 @@ internal sealed class SettingsPanel
         }
 
         var notifyUnattributed = this.config.NotifyUnattributed;
-        if (ImGui.Checkbox("Toast unattributed stalls", ref notifyUnattributed))
+        if (ImGui.Checkbox("Pop-ups for slow frames with no plugin", ref notifyUnattributed))
         {
             this.config.NotifyUnattributed = notifyUnattributed;
             changed = true;
         }
 
-        Tooltip("Frames over the unattributed limit where no plugin crossed the stall limit. The game itself causes most of these, so they are logged but not shown by default.");
+        Tooltip("Slow frames where no single plugin was over the stall limit. The game itself causes most of these,\nso they are listed on the Incidents view but get no pop-up by default.");
 
         var muted = this.config.Muted;
         if (ImGui.Checkbox("Mute all toasts", ref muted))
@@ -164,7 +180,7 @@ internal sealed class SettingsPanel
             changed = true;
         }
 
-        Tooltip("Detection and the incident log keep running.");
+        Tooltip("No pop-ups at all. Culprit keeps watching and the Incidents view keeps filling.");
 
         var debug = this.config.DebugTrace;
         if (ImGui.Checkbox("Debug trace", ref debug))

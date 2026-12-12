@@ -98,7 +98,7 @@ internal sealed class ReportBuilder
         IncidentRule.Stall => "Stall",
         IncidentRule.Sustained => "Sustained",
         IncidentRule.Errors => "Errors",
-        IncidentRule.UnattributedStall => "Unattributed",
+        IncidentRule.UnattributedStall => "No plugin",
         _ => rule.ToString(),
     };
 }
