@@ -8,6 +8,7 @@ using Culprit.Core.Models;
 using Culprit.Core.Sampling;
 using Culprit.Probes;
 using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.Config;
 using Dalamud.Plugin.Services;
 
 namespace Culprit;
@@ -47,6 +48,7 @@ internal sealed class Sampler : IDisposable
     private double lastTickMs;
     private bool lastSuppressed;
     private bool traceWasOn;
+    private bool limiterDirty = true;
 
     public Sampler(Configuration config, Roster roster, DrawStatsProbe drawProbe, UpdateStatsProbe updateProbe, LogProbe logProbe, Notifier notifier)
     {
@@ -62,6 +64,7 @@ internal sealed class Sampler : IDisposable
         this.ApplyConfig();
 
         this.drawProbe.Refresh();
+        Services.GameConfig.SystemChanged += this.OnSystemConfigChanged;
         Services.Framework.Update += this.OnUpdate;
     }
 
@@ -154,6 +157,7 @@ internal sealed class Sampler : IDisposable
     public void Dispose()
     {
         Services.Framework.Update -= this.OnUpdate;
+        Services.GameConfig.SystemChanged -= this.OnSystemConfigChanged;
     }
 
     private void OnUpdate(IFramework framework)
@@ -194,6 +198,12 @@ internal sealed class Sampler : IDisposable
         {
             this.lastSuppressed = this.Engine.Suppressed;
             Diagnostics.Event($"SUPPRESS {(this.Engine.Suppressed ? "on" : "off")} zoningOrCutscene={blocked}");
+        }
+
+        if (this.limiterDirty && Diagnostics.Enabled)
+        {
+            this.limiterDirty = false;
+            this.TraceLimiter();
         }
 
         this.DrainErrors();
@@ -276,7 +286,7 @@ internal sealed class Sampler : IDisposable
         // self is Culprit's previous tick, which ran inside the frame interval being reported.
         Diagnostics.Event(string.Format(
             c,
-            "FRAME {0:0.0}ms avg={1:0.0} gc={2:0.0} self={3:0.0} suppressed={4} paused={5} incidents={6} plugins={7:0.0} [{8}] unresolved={9:0.0} [{10}]",
+            "FRAME {0:0.0}ms avg={1:0.0} gc={2:0.0} self={3:0.0} focused={11} suppressed={4} paused={5} incidents={6} plugins={7:0.0} [{8}] unresolved={9:0.0} [{10}]",
             frameMs,
             average,
             gcPauseMs,
@@ -287,7 +297,26 @@ internal sealed class Sampler : IDisposable
             this.frameTimings.Values.Sum(v => v.Draw + v.Update),
             string.Join(" | ", top),
             this.unresolvedTimings.Sum(u => u.Ms),
-            string.Join(" | ", unresolved)));
+            string.Join(" | ", unresolved),
+            Dalamud.Utility.Util.ApplicationIsActivated()));
+    }
+
+    private void OnSystemConfigChanged(object? sender, ConfigChangeEvent e)
+    {
+        if (e.Option is SystemConfigOption.Fps or SystemConfigOption.FPSInActive or SystemConfigOption.FPSDownAFK)
+        {
+            this.limiterDirty = true;
+        }
+    }
+
+    // Raw values only until a trace shows what each number means in game.
+    private void TraceLimiter()
+    {
+        var system = Services.GameConfig;
+        var fps = system.TryGet(SystemConfigOption.Fps, out uint f) ? f.ToString(CultureInfo.InvariantCulture) : "?";
+        var inactive = system.TryGet(SystemConfigOption.FPSInActive, out uint i) ? i.ToString(CultureInfo.InvariantCulture) : "?";
+        var afk = system.TryGet(SystemConfigOption.FPSDownAFK, out uint a) ? a.ToString(CultureInfo.InvariantCulture) : "?";
+        Diagnostics.Event($"LIMITER Fps={fps} FPSInActive={inactive} FPSDownAFK={afk} focused={Dalamud.Utility.Util.ApplicationIsActivated()}");
     }
 
     private void DrainErrors()
