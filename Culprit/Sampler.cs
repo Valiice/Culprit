@@ -26,6 +26,7 @@ internal sealed class Sampler : IDisposable
     private const int MaxUnattributedHandlers = 200;
     private const int TracedPlugins = 8;
     private const int TracedUnresolvedHandlers = 5;
+    private const double SlowSelfMs = 2;
 
     private static readonly ConditionFlag[] SuppressingFlags =
     [
@@ -50,6 +51,8 @@ internal sealed class Sampler : IDisposable
     private readonly List<PluginTiming> pluginTimings = [];
     private readonly FrameBaseline frameBaseline = new();
     private double lastTickMs;
+    private double rosterRebuildMs;
+    private double handlerMapMs;
     private bool lastSuppressed;
     private bool traceWasOn;
     private bool limiterDirty = true;
@@ -177,23 +180,33 @@ internal sealed class Sampler : IDisposable
         }
 
         this.lastTickMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        if (this.lastTickMs >= SlowSelfMs && Diagnostics.Enabled)
+        {
+            Diagnostics.Event(string.Format(CultureInfo.InvariantCulture, "SELF {0:0.0}ms rosterRebuild={1:0.0} handlerMap={2:0.0}", this.lastTickMs, this.rosterRebuildMs, this.handlerMapMs));
+        }
     }
 
     private void Tick()
     {
         var now = DateTime.UtcNow;
         var frame = this.frameProbe.Tick();
+        this.rosterRebuildMs = 0;
+        this.handlerMapMs = 0;
 
         if (this.roster.ConsumeDirty())
         {
+            var rebuildStarted = Stopwatch.GetTimestamp();
             this.suppression.MarkPluginChange(now);
             this.roster.Rebuild();
             this.drawProbe.Refresh();
+            this.rosterRebuildMs = Stopwatch.GetElapsedTime(rebuildStarted).TotalMilliseconds;
         }
 
         if (this.roster.ShouldRefreshHandlerMap(now))
         {
+            var mapStarted = Stopwatch.GetTimestamp();
             this.roster.RefreshHandlerMap();
+            this.handlerMapMs = Stopwatch.GetElapsedTime(mapStarted).TotalMilliseconds;
         }
 
         var blocked = SuppressingFlags.Any(f => Services.Condition[f]);
