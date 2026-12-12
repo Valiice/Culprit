@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text;
+using Culprit.Core.Alerting;
 using Culprit.Core.Models;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
@@ -13,6 +14,7 @@ internal sealed class IncidentsView
     private const string NoPlugin = "no plugin";
     private const float FilterWidth = 220;
     private const int FilterMaxLength = 64;
+    private const float DetailTooltipWidth = 420;
 
     private static readonly TableColumn<Row>[] Columns =
     [
@@ -22,7 +24,7 @@ internal sealed class IncidentsView
         new("Value", 0.7f, Hint: "What was measured: milliseconds, or a number of errors."),
         new("Limit", 0.6f, Hint: "The setting it went over."),
         new("Pop-up", 0.6f, Hint: "Whether Culprit showed you a pop-up for it."),
-        new("Detail", 3.5f, Hint: "Extra context, such as which part of the plugin or which plugins added up."),
+        new("Detail", 3.5f, Hint: "What happened, in plain words. Hover a row to read all of it."),
     ];
 
     private readonly Sampler sampler;
@@ -92,7 +94,14 @@ internal sealed class IncidentsView
             }
 
             ImGui.TableNextColumn();
-            ImGui.TextColored(Theme.Bright, row.Incident.Detail);
+            ImGui.TextColored(Theme.Bright, row.Description);
+            if (ImGui.IsItemHovered())
+            {
+                using var tooltip = ImRaii.Tooltip();
+                ImGui.PushTextWrapPos(DetailTooltipWidth * ImGuiHelpers.GlobalScale);
+                ImGui.TextUnformatted(row.Description);
+                ImGui.PopTextWrapPos();
+            }
         }
     }
 
@@ -112,7 +121,7 @@ internal sealed class IncidentsView
             var name = incident.InternalName is { } n ? this.roster.DisplayName(n) ?? n : NoPlugin;
             if (this.filter.Length == 0 || name.Contains(this.filter, StringComparison.OrdinalIgnoreCase))
             {
-                this.rows.Add(new Row(incident, name));
+                this.rows.Add(new Row(incident, name, ToastFormatter.Describe(incident, this.sampler.Engine.Thresholds)));
             }
         }
 
@@ -155,16 +164,18 @@ internal sealed class IncidentsView
               .Append('\t').Append(row.Rule)
               .Append('\t').Append(row.Value)
               .Append('\t').Append(row.Limit)
-              .Append('\t').Append(i.Detail)
-              .Append('\t').Append(i.Notified ? "toast" : "log")
+              .Append('\t').Append(row.Description)
+              .Append('\t').Append(i.Notified ? "pop-up" : "recorded")
               .AppendLine();
         }
 
         return sb.ToString();
     }
 
-    private sealed class Row(Incident incident, string name)
+    private sealed class Row(Incident incident, string name, string description)
     {
+        public string Description { get; } = description;
+
         public Incident Incident { get; } = incident;
 
         public string Name { get; } = name;

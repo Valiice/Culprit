@@ -21,11 +21,19 @@ public class ToastFormatterTests
     }
 
     [Fact]
-    public void Body_Stall()
+    public void Body_StallWhileDrawing()
     {
         var i = new Incident(T0, "P", IncidentRule.Stall, 48.4, 20, "Draw");
 
-        Assert.Equal("Draw took 48 ms (limit 20 ms)", ToastFormatter.Body(i, T, 0));
+        Assert.Equal("Froze the game for 48 ms while drawing its window (limit 20 ms)", ToastFormatter.Body(i, T, 0));
+    }
+
+    [Fact]
+    public void Body_StallDuringBackgroundWork()
+    {
+        var i = new Incident(T0, "P", IncidentRule.Stall, 48.4, 20, "Update");
+
+        Assert.Equal("Froze the game for 48 ms while doing its background work (limit 20 ms)", ToastFormatter.Body(i, T, 0));
     }
 
     [Fact]
@@ -33,39 +41,47 @@ public class ToastFormatterTests
     {
         var i = new Incident(T0, "P", IncidentRule.Sustained, 4.12, 3, "5 s window");
 
-        Assert.Equal("Averaged 4.1 ms per frame over the last 5 s (limit 3 ms)", ToastFormatter.Body(i, T, 0));
+        Assert.Equal("Cost 4.1 ms every frame on average over 5 s (limit 3 ms), a steady drag on frame rate", ToastFormatter.Body(i, T, 0));
     }
 
     [Fact]
-    public void Body_Errors()
+    public void Body_ErrorsQuoteTheLatestMessageWithoutLogTags()
     {
-        var i = new Incident(T0, "P", IncidentRule.Errors, 7, 5, "boom");
+        var i = new Incident(T0, "P", IncidentRule.Errors, 5, 5, "[AllaganMarket] [SaleTr...ervice]{4} Item has been switched, AM does not know about this.: ");
 
-        Assert.Equal("7 errors in the last 60 s", ToastFormatter.Body(i, T, 0));
+        Assert.Equal("Wrote 5 errors to the Dalamud log in 60 s. Latest: Item has been switched, AM does not know about this.", ToastFormatter.Body(i, T, 0));
     }
 
     [Fact]
-    public void Body_Unattributed()
+    public void Body_ErrorsWithoutMessage()
+    {
+        var i = new Incident(T0, "P", IncidentRule.Errors, 7, 5, "");
+
+        Assert.Equal("Wrote 7 errors to the Dalamud log in 60 s", ToastFormatter.Body(i, T, 0));
+    }
+
+    [Fact]
+    public void Body_NoPlugin()
     {
         var i = new Incident(T0, null, IncidentRule.UnattributedStall, 150.7, 100, "Frame");
 
-        Assert.Equal("Frame took 151 ms with no plugin over 20 ms", ToastFormatter.Body(i, new Thresholds(StallMs: 20), 0));
+        Assert.Equal("Frame took 151 ms but no plugin went over 20 ms. Usually a loading screen or the game itself", ToastFormatter.Body(i, new Thresholds(StallMs: 20), 0));
     }
 
     [Fact]
-    public void Body_UnattributedWithContributors()
+    public void Body_NoPluginWithContributors()
     {
         var i = new Incident(T0, null, IncidentRule.UnattributedStall, 150.7, 100, "Plugins 67 ms: A 30, B 20, C 12");
 
-        Assert.Equal("Frame took 151 ms with no plugin over 20 ms. Plugins 67 ms: A 30, B 20, C 12", ToastFormatter.Body(i, new Thresholds(StallMs: 20), 0));
+        Assert.Equal("Frame took 151 ms but no plugin went over 20 ms. Usually a loading screen or the game itself. Plugins used 67 ms: A 30, B 20, C 12", ToastFormatter.Body(i, new Thresholds(StallMs: 20), 0));
     }
 
     [Fact]
-    public void Body_UnattributedGcPause()
+    public void Body_MemoryCleanup()
     {
         var i = new Incident(T0, null, IncidentRule.UnattributedStall, 150.7, 100, "GC pause 110 ms");
 
-        Assert.Equal("Frame took 151 ms, mostly a .NET garbage collection (GC pause 110 ms)", ToastFormatter.Body(i, T, 0));
+        Assert.Equal("Frame took 151 ms because .NET paused the game for 110 ms to clean up memory. Plugins share that memory, so no single plugin is to blame", ToastFormatter.Body(i, T, 0));
     }
 
     [Fact]
@@ -73,6 +89,6 @@ public class ToastFormatterTests
     {
         var i = new Incident(T0, "P", IncidentRule.Stall, 48, 20, "Update");
 
-        Assert.Equal("Update took 48 ms (limit 20 ms), 12 more since the last warning", ToastFormatter.Body(i, T, 12));
+        Assert.Equal("Froze the game for 48 ms while doing its background work (limit 20 ms), 12 more since the last warning", ToastFormatter.Body(i, T, 12));
     }
 }
