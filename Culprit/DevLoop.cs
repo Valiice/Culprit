@@ -122,6 +122,11 @@ internal sealed class DevLoop : IDisposable
                 return string.Empty;
             case DevCommandKind.Report:
                 return this.reports.Save();
+            case DevCommandKind.DevOff:
+                this.config.DeveloperMode = false;
+                this.config.Save();
+                this.SetEnabled(false);
+                return string.Empty;
             case DevCommandKind.TraceFrames:
                 this.sampler.TraceSlowFrames = command.Argument == "slow";
                 return string.Empty;

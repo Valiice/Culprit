@@ -64,4 +64,10 @@ public class DevCommandTests
     [Fact]
     public void SettingNames_CoverEverySetting() =>
         Assert.Equal(Enum.GetValues<DevSetting>().Length, DevCommandParser.SettingNames.Count);
+
+    [Fact]
+    public void Parse_DevOff() => Assert.Equal(new DevCommand(DevCommandKind.DevOff), DevCommandParser.Parse("dev off"));
+
+    [Fact]
+    public void Parse_DevRejectsOther() => Assert.Throws<FormatException>(() => DevCommandParser.Parse("dev on"));
 }

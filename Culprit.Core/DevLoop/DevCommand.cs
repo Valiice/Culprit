@@ -12,6 +12,7 @@ public enum DevCommandKind
     Reset,
     Report,
     TraceFrames,
+    DevOff,
 }
 
 public enum DevSetting
@@ -63,6 +64,8 @@ public static class DevCommandParser
             "mark" => new DevCommand(DevCommandKind.Mark, rest),
             "set" => ParseSet(rest),
             "trace" => ParseTrace(rest),
+            "dev" when rest.Equals("off", StringComparison.OrdinalIgnoreCase) => new DevCommand(DevCommandKind.DevOff),
+            "dev" => throw new FormatException("expected: dev off"),
             _ => throw new FormatException($"unknown command '{word}'"),
         };
     }
