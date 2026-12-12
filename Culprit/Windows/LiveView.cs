@@ -10,6 +10,8 @@ internal sealed class LiveView
 {
     private const long RowRefreshMs = 250;
     private const double QuietAverageMs = 1.0;
+    private const int PluginColumn = 0;
+    private const int IncidentsColumn = 7;
     private static readonly TimeSpan SaveMessageTime = TimeSpan.FromSeconds(5);
 
     private readonly Configuration config;
@@ -17,6 +19,8 @@ internal sealed class LiveView
     private readonly ReportBuilder reports;
     private readonly List<Row> rows = [];
     private long nextRowRefresh;
+    private int sortColumn = IncidentsColumn;
+    private bool sortAscending;
     private DateTime? savedAt;
     private string? savedMessage;
     private bool saveFailed;
@@ -122,7 +126,7 @@ internal sealed class LiveView
         using var table = ImRaii.Table(
             "##live",
             9,
-            ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerV,
+            ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.Sortable | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerV,
             MainWindow.ListSize);
         if (!table)
         {
@@ -131,16 +135,26 @@ internal sealed class LiveView
 
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.TableSetupScrollFreeze(0, 1);
+        const ImGuiTableColumnFlags number = ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.PreferSortDescending;
         ImGui.TableSetupColumn("Plugin", ImGuiTableColumnFlags.WidthStretch);
-        ImGui.TableSetupColumn("Draw last", ImGuiTableColumnFlags.WidthFixed, 62 * scale);
-        ImGui.TableSetupColumn("Draw max", ImGuiTableColumnFlags.WidthFixed, 62 * scale);
-        ImGui.TableSetupColumn("Update last", ImGuiTableColumnFlags.WidthFixed, 72 * scale);
-        ImGui.TableSetupColumn("Update max", ImGuiTableColumnFlags.WidthFixed, 72 * scale);
-        ImGui.TableSetupColumn("5 s avg", ImGuiTableColumnFlags.WidthFixed, 52 * scale);
-        ImGui.TableSetupColumn("Errors", ImGuiTableColumnFlags.WidthFixed, 46 * scale);
-        ImGui.TableSetupColumn("Incidents", ImGuiTableColumnFlags.WidthFixed, 60 * scale);
-        ImGui.TableSetupColumn("Ignore", ImGuiTableColumnFlags.WidthFixed, 46 * scale);
+        ImGui.TableSetupColumn("Draw last", number, 62 * scale);
+        ImGui.TableSetupColumn("Draw max", number, 62 * scale);
+        ImGui.TableSetupColumn("Update last", number, 72 * scale);
+        ImGui.TableSetupColumn("Update max", number, 72 * scale);
+        ImGui.TableSetupColumn("5 s avg", number, 52 * scale);
+        ImGui.TableSetupColumn("Errors", number, 46 * scale);
+        ImGui.TableSetupColumn("Incidents", number | ImGuiTableColumnFlags.DefaultSort, 60 * scale);
+        ImGui.TableSetupColumn("Ignore", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoSort, 46 * scale);
         ImGui.TableHeadersRow();
+
+        var sortSpecs = ImGui.TableGetSortSpecs();
+        if (sortSpecs.SpecsDirty)
+        {
+            this.sortColumn = sortSpecs.Specs.ColumnIndex;
+            this.sortAscending = sortSpecs.Specs.SortDirection == ImGuiSortDirection.Ascending;
+            sortSpecs.SpecsDirty = false;
+            this.SortRows();
+        }
 
         var thresholds = this.sampler.Engine.Thresholds;
         foreach (var row in this.rows)
@@ -184,7 +198,33 @@ internal sealed class LiveView
                 this.rows.Add(new Row(data));
             }
         }
+
+        this.SortRows();
     }
+
+    private void SortRows()
+    {
+        var column = this.sortColumn;
+        var direction = this.sortAscending ? 1 : -1;
+        this.rows.Sort((a, b) =>
+        {
+            var order = column == PluginColumn
+                ? string.Compare(a.Data.DisplayName, b.Data.DisplayName, StringComparison.OrdinalIgnoreCase)
+                : SortValue(a.Data, column).CompareTo(SortValue(b.Data, column));
+            return order * direction;
+        });
+    }
+
+    private static double SortValue(ReportPluginRow data, int column) => column switch
+    {
+        1 => data.LastDrawMs,
+        2 => data.LongestDrawMs,
+        3 => data.LastUpdateMs,
+        4 => data.LongestUpdateMs,
+        5 => data.AverageMs,
+        6 => data.Errors,
+        _ => data.Incidents,
+    };
 
     private void SetIgnored(string internalName, bool ignore)
     {
