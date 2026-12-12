@@ -121,10 +121,18 @@ internal sealed class MainWindow : Window
         }
 
         var c = CultureInfo.InvariantCulture;
+        var pauseSeconds = this.sampler.GcTotalPauseMs / 1000;
         this.pills.Add((
-            string.Format(c, "GC {0:0} ms", this.sampler.GcTotalPauseMs),
+            string.Format(c, "memory cleanup {0:0.0} s", pauseSeconds),
             Theme.Muted,
-            string.Format(c, "{0} gen2 collections, {1:0} ms total .NET garbage collection pause since the game started.", this.sampler.GcGen2Collections, this.sampler.GcTotalPauseMs)));
+            string.Format(
+                c,
+                "Plugins share one pool of memory, and .NET cleans it up now and then.\n"
+                + "While it does, plugins wait, and a long cleanup shows up as a stutter.\n"
+                + "Since the game started this has taken {0:0.0} s ({1} full cleanups).\n"
+                + "Culprit cannot tell which plugin made the mess, only that the cleanup happened.",
+                pauseSeconds,
+                this.sampler.GcGen2Collections)));
     }
 
     private void DrawViewSwitch()
