@@ -165,8 +165,10 @@ public sealed class Engine
             return "Frame";
         }
 
-        var top = costs.Take(3).Where(p => p.Ms >= 0.5).Select(p => string.Format(c, "{0} {1:0}", p.InternalName, p.Ms));
-        return string.Format(c, "{0} {1:0} ms: {2}", PluginsDetailPrefix, total, string.Join(", ", top));
+        var top = costs.Take(3).Where(p => p.Ms >= 0.5).Select(p => string.Format(c, "{0} {1:0}", p.InternalName, p.Ms)).ToList();
+        return top.Count == 0
+            ? string.Format(c, "{0} {1:0} ms, none over 0.5 ms", PluginsDetailPrefix, total)
+            : string.Format(c, "{0} {1:0} ms: {2}", PluginsDetailPrefix, total, string.Join(", ", top));
     }
 
     /// <summary>Cap on the Errors incident backoff interval, in seconds (60 minutes).</summary>

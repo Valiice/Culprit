@@ -103,6 +103,16 @@ public class EngineStallTests
     }
 
     [Fact]
+    public void LongFrameWithOnlySmallCosts_DropsTheEmptyList()
+    {
+        var engine = new Engine(new Thresholds(), "Culprit");
+
+        var incidents = engine.Process(Frame(150, new PluginTiming("A", 0.4, 0), new PluginTiming("B", 0.3, 0), new PluginTiming("C", 0.2, 0)));
+
+        Assert.Equal("Plugins 1 ms, none over 0.5 ms", Assert.Single(incidents).Detail);
+    }
+
+    [Fact]
     public void LongFrameWithNothingMeasured_KeepsFrameDetail()
     {
         var engine = new Engine(new Thresholds(), "Culprit");
