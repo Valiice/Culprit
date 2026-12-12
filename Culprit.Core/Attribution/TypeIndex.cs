@@ -55,4 +55,7 @@ public sealed class TypeIndex
 
     public string? ResolveHandlerKey(string handlerKey) =>
         HandlerKeyParser.TypeName(handlerKey) is { } typeName ? this.ResolveType(typeName) : null;
+
+    public string? OwnerOfHandlerKey(string handlerKey) =>
+        HandlerKeyParser.TypeName(handlerKey) is { } typeName ? this.Owner(typeName) : null;
 }

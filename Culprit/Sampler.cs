@@ -370,7 +370,7 @@ internal sealed class Sampler : IDisposable
                 var owner = parsed.Kind switch
                 {
                     HitchKind.Draw => this.roster.InternalNameForDisplay(parsed.Target),
-                    HitchKind.Update => this.roster.Resolver.Resolve(parsed.Target),
+                    HitchKind.Update => this.roster.Resolver.Resolve(parsed.Target) ?? this.roster.TypeIndex.OwnerOfHandlerKey(parsed.Target),
                     _ => null,
                 };
                 Diagnostics.Event(FormattableString.Invariant($"HITCH {raw.Name} {raw.Ms:0.0}>{raw.LimitMs:0} kind={parsed.Kind} owner={owner ?? "?"} suppressed={this.Engine.Suppressed}"));

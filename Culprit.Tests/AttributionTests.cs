@@ -46,6 +46,17 @@ public class AttributionTests
     }
 
     [Fact]
+    public void TypeIndex_OwnerOfHandlerKey_NamesEveryCandidateOfASharedType()
+    {
+        var index = new TypeIndex();
+        index.Add("Luna.FrameworkManager", "Glamourer");
+        index.Add("Luna.FrameworkManager", "CustomizePlus");
+
+        Assert.Equal("CustomizePlus or Glamourer", index.OwnerOfHandlerKey("Luna.FrameworkManager::OnUpdate"));
+        Assert.Null(index.OwnerOfHandlerKey("::Static"));
+    }
+
+    [Fact]
     public void TypeIndex_Clear_ForgetsEverything()
     {
         var index = new TypeIndex();
