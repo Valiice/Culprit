@@ -198,4 +198,16 @@ public class AttributionTests
         Assert.Null(index.Owner("System.String"));
         Assert.Null(index.ResolveType("Penumbra.GameData.Actors.ActorIdentifier"));
     }
+
+    [Fact]
+    public void TypeIndex_Owner_CollapsesWidelySharedTypes()
+    {
+        var index = new TypeIndex();
+        foreach (var plugin in new[] { "A", "B", "C", "D", "E" })
+        {
+            index.Add("ECommons.DalamudServices.Svc", plugin);
+        }
+
+        Assert.Equal("shared library (5 plugins)", index.Owner("ECommons.DalamudServices.Svc"));
+    }
 }

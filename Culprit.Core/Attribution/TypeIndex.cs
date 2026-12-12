@@ -8,6 +8,8 @@ namespace Culprit.Core.Attribution;
 /// </summary>
 public sealed class TypeIndex
 {
+    private const int MaxNamedOwners = 3;
+
     private readonly Dictionary<string, string> map = new(StringComparer.Ordinal);
     private readonly Dictionary<string, SortedSet<string>> ambiguous = new(StringComparer.Ordinal);
 
@@ -46,7 +48,10 @@ public sealed class TypeIndex
         this.ambiguous.ContainsKey(typeFullName) ? null : this.map.GetValueOrDefault(typeFullName);
 
     public string? Owner(string typeFullName) =>
-        this.ambiguous.TryGetValue(typeFullName, out var owners) ? string.Join(" or ", owners) : this.map.GetValueOrDefault(typeFullName);
+        this.ambiguous.TryGetValue(typeFullName, out var owners) ? SharedOwner(owners) : this.map.GetValueOrDefault(typeFullName);
+
+    private static string SharedOwner(SortedSet<string> owners) =>
+        owners.Count > MaxNamedOwners ? $"shared library ({owners.Count} plugins)" : string.Join(" or ", owners);
 
     public string? ResolveHandlerKey(string handlerKey) =>
         HandlerKeyParser.TypeName(handlerKey) is { } typeName ? this.ResolveType(typeName) : null;
