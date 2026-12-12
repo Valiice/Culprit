@@ -10,8 +10,20 @@ internal sealed class LiveView
 {
     private const long RowRefreshMs = 250;
     private const double QuietAverageMs = 1.0;
-    private const int PluginColumn = 0;
-    private const int IncidentsColumn = 7;
+    private const ImGuiTableColumnFlags NumberColumn = ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.PreferSortDescending;
+
+    private static readonly Column[] Columns =
+    [
+        new("Plugin", 0, ImGuiTableColumnFlags.WidthStretch, (a, b) => string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase)),
+        new("Draw last", 62, NumberColumn, By(r => r.LastDrawMs)),
+        new("Draw max", 62, NumberColumn, By(r => r.LongestDrawMs)),
+        new("Update last", 72, NumberColumn, By(r => r.LastUpdateMs)),
+        new("Update max", 72, NumberColumn, By(r => r.LongestUpdateMs)),
+        new("5 s avg", 52, NumberColumn, By(r => r.AverageMs)),
+        new("Errors", 46, NumberColumn, By(r => r.Errors)),
+        new("Incidents", 60, NumberColumn | ImGuiTableColumnFlags.DefaultSort, By(r => r.Incidents)),
+        new("Ignore", 46, ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoSort, null),
+    ];
     private static readonly TimeSpan SaveMessageTime = TimeSpan.FromSeconds(5);
 
     private readonly Configuration config;
@@ -19,7 +31,7 @@ internal sealed class LiveView
     private readonly ReportBuilder reports;
     private readonly List<Row> rows = [];
     private long nextRowRefresh;
-    private int sortColumn = IncidentsColumn;
+    private Comparison<ReportPluginRow>? sortBy;
     private bool sortAscending;
     private DateTime? savedAt;
     private string? savedMessage;
@@ -125,7 +137,7 @@ internal sealed class LiveView
 
         using var table = ImRaii.Table(
             "##live",
-            9,
+            Columns.Length,
             ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.Sortable | ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersInnerV,
             MainWindow.ListSize);
         if (!table)
@@ -135,22 +147,17 @@ internal sealed class LiveView
 
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.TableSetupScrollFreeze(0, 1);
-        const ImGuiTableColumnFlags number = ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.PreferSortDescending;
-        ImGui.TableSetupColumn("Plugin", ImGuiTableColumnFlags.WidthStretch);
-        ImGui.TableSetupColumn("Draw last", number, 62 * scale);
-        ImGui.TableSetupColumn("Draw max", number, 62 * scale);
-        ImGui.TableSetupColumn("Update last", number, 72 * scale);
-        ImGui.TableSetupColumn("Update max", number, 72 * scale);
-        ImGui.TableSetupColumn("5 s avg", number, 52 * scale);
-        ImGui.TableSetupColumn("Errors", number, 46 * scale);
-        ImGui.TableSetupColumn("Incidents", number | ImGuiTableColumnFlags.DefaultSort, 60 * scale);
-        ImGui.TableSetupColumn("Ignore", ImGuiTableColumnFlags.WidthFixed | ImGuiTableColumnFlags.NoSort, 46 * scale);
+        foreach (var column in Columns)
+        {
+            ImGui.TableSetupColumn(column.Name, column.Flags, column.Width * scale);
+        }
+
         ImGui.TableHeadersRow();
 
         var sortSpecs = ImGui.TableGetSortSpecs();
         if (sortSpecs.SpecsDirty)
         {
-            this.sortColumn = sortSpecs.Specs.ColumnIndex;
+            this.sortBy = Columns[sortSpecs.Specs.ColumnIndex].Compare;
             this.sortAscending = sortSpecs.Specs.SortDirection == ImGuiSortDirection.Ascending;
             sortSpecs.SpecsDirty = false;
             this.SortRows();
@@ -204,27 +211,16 @@ internal sealed class LiveView
 
     private void SortRows()
     {
-        var column = this.sortColumn;
-        var direction = this.sortAscending ? 1 : -1;
-        this.rows.Sort((a, b) =>
+        if (this.sortBy is not { } compare)
         {
-            var order = column == PluginColumn
-                ? string.Compare(a.Data.DisplayName, b.Data.DisplayName, StringComparison.OrdinalIgnoreCase)
-                : SortValue(a.Data, column).CompareTo(SortValue(b.Data, column));
-            return order * direction;
-        });
+            return;
+        }
+
+        var direction = this.sortAscending ? 1 : -1;
+        this.rows.Sort((a, b) => compare(a.Data, b.Data) * direction);
     }
 
-    private static double SortValue(ReportPluginRow data, int column) => column switch
-    {
-        1 => data.LastDrawMs,
-        2 => data.LongestDrawMs,
-        3 => data.LastUpdateMs,
-        4 => data.LongestUpdateMs,
-        5 => data.AverageMs,
-        6 => data.Errors,
-        _ => data.Incidents,
-    };
+    private static Comparison<ReportPluginRow> By(Func<ReportPluginRow, double> value) => (a, b) => value(a).CompareTo(value(b));
 
     private void SetIgnored(string internalName, bool ignore)
     {
@@ -253,6 +249,8 @@ internal sealed class LiveView
         ImGui.TableNextColumn();
         ImGui.TextColored(value == 0 ? Theme.Muted : Theme.Amber, text);
     }
+
+    private sealed record Column(string Name, float Width, ImGuiTableColumnFlags Flags, Comparison<ReportPluginRow>? Compare);
 
     private sealed class Row(ReportPluginRow data)
     {
