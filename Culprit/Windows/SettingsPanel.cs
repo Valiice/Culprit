@@ -145,7 +145,7 @@ internal sealed class SettingsPanel
             changed = true;
         }
 
-        Tooltip("Off: a plugin must slow the game twice within the repeat window before you get a pop-up,\nso one-off costs like opening a window stay quiet. Every incident is still listed on the Incidents view.");
+        Tooltip("Off: a plugin must slow the game again, at least 10 seconds after the first time and within\nthe repeat window, before you get a pop-up, so one-off costs like opening a window stay quiet. Every incident is still listed on the Incidents view.");
 
         if (!warnOnFirstIncident)
         {

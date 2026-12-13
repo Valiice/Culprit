@@ -36,7 +36,7 @@ The window is one card. The Live view shows each plugin's latest and longest dra
 
 A plugin that keeps misbehaving is reported less and less often, doubling the gap each time up to an hour, so a permanently broken plugin does not spam you.
 
-By default a plugin must stall or drain twice within 10 minutes before Culprit shows a toast, so a one-off cost like a plugin opening a window for the first time stays quiet; the Incidents view still records every occurrence.
+By default a plugin must stall or drain again within 10 minutes, and at least 10 seconds after it started, before Culprit shows a toast, so a one-off cost like a plugin opening a window for the first time stays quiet; the Incidents view still records every occurrence.
 
 Culprit stays quiet while zoning, in cutscenes, and for 5 seconds after any plugin loads or unloads, and for 5 seconds after a zone change finishes.
 
