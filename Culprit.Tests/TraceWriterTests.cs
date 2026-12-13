@@ -49,7 +49,7 @@ public sealed class TraceWriterTests : IDisposable
 
         await writer.DisposeAsync();
 
-        Assert.True(new FileInfo(this.TracePath).Length <= 200);
+        Assert.True(File.Exists(this.OldPath));
         Assert.Equal("line 49 padded to some length", File.ReadAllLines(this.TracePath)[^1]);
     }
 
