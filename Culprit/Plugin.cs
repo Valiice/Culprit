@@ -106,6 +106,7 @@ public sealed class Plugin : IDalamudPlugin
         Guard(() => this.updateProbe?.Dispose(), "update stats probe");
         Guard(() => this.drawProbe?.Dispose(), "draw stats probe");
         Guard(() => this.roster?.Dispose(), "roster");
+        Guard(Diagnostics.Stop, "trace");
     }
 
     private static void Guard(Action action, string what)
