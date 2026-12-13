@@ -46,7 +46,6 @@ public sealed class Engine
     /// <summary>Environment says now is not a fair time to judge (zoning, cutscene, grace).</summary>
     public bool Suppressed { get; set; }
 
-    /// <summary>User ignore list.</summary>
     public HashSet<string> Ignored { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyCollection<string> KnownPlugins => this.windows.Keys;

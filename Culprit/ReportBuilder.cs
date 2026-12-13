@@ -22,7 +22,6 @@ internal sealed class ReportBuilder
     public IReadOnlyList<ReportPluginRow> Rows()
     {
         return this.roster.Plugins.Values
-            .Where(p => p.InternalName != "Culprit")
             .Select(p =>
             {
                 var window = this.sampler.Engine.Snapshot(p.InternalName);
