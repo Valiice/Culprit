@@ -12,7 +12,7 @@ public class EngineGcTests
     [Fact]
     public void GcHeavyFrame_ProducesOneUnattributedStallWithGcDetailAndUpdatesSnapshot()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incidents = engine.Process(new FrameSample(T0, 120, [new PluginTiming("P", 90, 0)], 110));
 
@@ -25,7 +25,7 @@ public class EngineGcTests
     [Fact]
     public void SmallGcPause_StillReportsStallForThePlugin()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incidents = engine.Process(new FrameSample(T0, 120, [new PluginTiming("P", 90, 0)], 20));
 
@@ -37,7 +37,7 @@ public class EngineGcTests
     [Fact]
     public void GcHeavyFrameUnderUnattributedLimit_ProducesNothing()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incidents = engine.Process(new FrameSample(T0, 60, [new PluginTiming("P", 5, 0)], 55));
 
@@ -47,7 +47,7 @@ public class EngineGcTests
     [Fact]
     public void GcHeavyFrame_WhilePaused_ProducesNothing()
     {
-        var engine = new Engine(new Thresholds(), "Culprit") { Paused = true };
+        var engine = new Engine(new Thresholds()) { Paused = true };
 
         var incidents = engine.Process(new FrameSample(T0, 120, [new PluginTiming("P", 90, 0)], 110));
 
@@ -57,7 +57,7 @@ public class EngineGcTests
     [Fact]
     public void GcPauseExactlyHalfTheFrame_CountsAsGcHeavy()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incidents = engine.Process(new FrameSample(T0, 120, [new PluginTiming("P", 90, 0)], 60));
 
@@ -69,7 +69,7 @@ public class EngineGcTests
     [Fact]
     public void GcHeavyFrames_DoNotFeedTheSustainedWindow()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incidents = new List<Incident>();
         var frames = (int)(5.1 * 60);

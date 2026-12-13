@@ -67,11 +67,14 @@ internal sealed class Sampler : IDisposable
         this.logProbe = logProbe;
         this.notifier = notifier;
 
-        this.Engine = new Engine(config.ToThresholds(), "Culprit");
+        this.Engine = new Engine(config.ToThresholds());
         this.Policy = new AlertPolicy(config.ToAlertSettings());
         this.ApplyConfig();
 
         this.drawProbe.Refresh();
+
+        // Culprit's own first ticks run cold, so its own load counts as a plugin change.
+        this.suppression.MarkPluginChange(DateTime.UtcNow);
         Services.GameConfig.SystemChanged += this.OnSystemConfigChanged;
         Services.Framework.Update += this.OnUpdate;
     }

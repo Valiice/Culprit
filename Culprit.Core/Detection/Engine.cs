@@ -32,12 +32,10 @@ public sealed class Engine
     private static readonly IReadOnlyList<Incident> NoIncidents = [];
 
     private readonly Dictionary<string, PluginWindow> windows = new(StringComparer.Ordinal);
-    private readonly string selfInternalName;
 
-    public Engine(Thresholds thresholds, string selfInternalName)
+    public Engine(Thresholds thresholds)
     {
         this.Thresholds = thresholds;
-        this.selfInternalName = selfInternalName;
     }
 
     public Thresholds Thresholds { get; set; }
@@ -48,14 +46,12 @@ public sealed class Engine
     /// <summary>Environment says now is not a fair time to judge (zoning, cutscene, grace).</summary>
     public bool Suppressed { get; set; }
 
-    /// <summary>User ignore list. Self is ignored separately and cannot be removed.</summary>
+    /// <summary>User ignore list.</summary>
     public HashSet<string> Ignored { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyCollection<string> KnownPlugins => this.windows.Keys;
 
-    public bool IsIgnored(string internalName) =>
-        string.Equals(internalName, this.selfInternalName, StringComparison.OrdinalIgnoreCase)
-        || this.Ignored.Contains(internalName);
+    public bool IsIgnored(string internalName) => this.Ignored.Contains(internalName);
 
     /// <summary>
     /// While Suppressed, nothing is recorded or emitted. While Paused, sampling still runs (so the

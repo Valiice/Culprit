@@ -15,7 +15,7 @@ public class EngineStallTests
     [Fact]
     public void LongFrameInTheBackground_IsNotAnIncident()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         Assert.Empty(engine.Process(new FrameSample(T0, 250, [new PluginTiming("A", 0.4, 0)], 0, Focused: false)));
     }
@@ -23,7 +23,7 @@ public class EngineStallTests
     [Fact]
     public void GcFrameInTheBackground_IsNotAnIncident()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         Assert.Empty(engine.Process(new FrameSample(T0, 250, [new PluginTiming("A", 0.4, 0)], 200, Focused: false)));
     }
@@ -31,7 +31,7 @@ public class EngineStallTests
     [Fact]
     public void PluginStallInTheBackground_IsStillThatPlugins()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incident = Assert.Single(engine.Process(new FrameSample(T0, 250, [new PluginTiming("A", 200, 0)], 0, Focused: false)));
         Assert.Equal("A", incident.InternalName);
@@ -40,7 +40,7 @@ public class EngineStallTests
     [Fact]
     public void QuietFrames_ShareOneEmptyResult()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var first = engine.Process(Frame(5, new PluginTiming("Calm", 1, 1)));
         var second = engine.Process(Frame(5, new PluginTiming("Calm", 1, 1)));
@@ -52,7 +52,7 @@ public class EngineStallTests
     [Fact]
     public void DrawAboveStallMs_ProducesStallIncident()
     {
-        var engine = new Engine(new Thresholds(StallMs: 20), "Culprit");
+        var engine = new Engine(new Thresholds(StallMs: 20));
 
         var incidents = engine.Process(Frame(30, new PluginTiming("Heavy", 25, 0)));
 
@@ -67,7 +67,7 @@ public class EngineStallTests
     [Fact]
     public void UpdateAboveStallMs_ProducesStallIncidentWithUpdateDetail()
     {
-        var engine = new Engine(new Thresholds(StallMs: 20), "Culprit");
+        var engine = new Engine(new Thresholds(StallMs: 20));
 
         var incidents = engine.Process(Frame(30, new PluginTiming("Heavy", 0, 21)));
 
@@ -79,7 +79,7 @@ public class EngineStallTests
     [Fact]
     public void ExactlyStallMs_IsNotAStall()
     {
-        var engine = new Engine(new Thresholds(StallMs: 20), "Culprit");
+        var engine = new Engine(new Thresholds(StallMs: 20));
 
         var incidents = engine.Process(Frame(10, new PluginTiming("Fine", 20, 0)));
 
@@ -89,7 +89,7 @@ public class EngineStallTests
     [Fact]
     public void DrawAndUpdateBothOver_ProduceTwoIncidents()
     {
-        var engine = new Engine(new Thresholds(StallMs: 20), "Culprit");
+        var engine = new Engine(new Thresholds(StallMs: 20));
 
         var incidents = engine.Process(Frame(60, new PluginTiming("Heavy", 25, 25)));
 
@@ -99,7 +99,7 @@ public class EngineStallTests
     [Fact]
     public void LongFrameWithNoPluginStall_IsUnattributed()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incidents = engine.Process(Frame(150, new PluginTiming("Fine", 1, 1)));
 
@@ -113,7 +113,7 @@ public class EngineStallTests
     [Fact]
     public void LongFrameWithNoPluginStall_NamesTopContributorsAndSkipsIgnored()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
         engine.Ignored.Add("Hidden");
 
         var incidents = engine.Process(Frame(
@@ -130,7 +130,7 @@ public class EngineStallTests
     [Fact]
     public void LongFrameWithOnlySmallCosts_DropsTheEmptyList()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incidents = engine.Process(Frame(150, new PluginTiming("A", 0.4, 0), new PluginTiming("B", 0.3, 0), new PluginTiming("C", 0.2, 0)));
 
@@ -140,7 +140,7 @@ public class EngineStallTests
     [Fact]
     public void LongFrameWithNothingMeasured_KeepsFrameDetail()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         Assert.Equal("Frame", Assert.Single(engine.Process(Frame(150))).Detail);
     }
@@ -148,7 +148,7 @@ public class EngineStallTests
     [Fact]
     public void LongFrameWithAPluginStall_IsNotAlsoUnattributed()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incidents = engine.Process(Frame(150, new PluginTiming("Heavy", 120, 0)));
 
@@ -159,26 +159,26 @@ public class EngineStallTests
     [Fact]
     public void FrameExactlyUnattributedMs_IsNotUnattributed()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         Assert.Empty(engine.Process(Frame(100)));
     }
 
     [Fact]
-    public void SelfIsAlwaysIgnored()
+    public void CulpritsOwnStall_IsNamedLikeAnyPlugin()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
-        var incidents = engine.Process(Frame(10, new PluginTiming("Culprit", 500, 500)));
+        var incident = Assert.Single(engine.Process(Frame(220, new PluginTiming("Culprit", 0, 205))));
 
-        Assert.Empty(incidents);
-        Assert.True(engine.IsIgnored("Culprit"));
+        Assert.Equal("Culprit", incident.InternalName);
+        Assert.Equal(IncidentRule.Stall, incident.Rule);
     }
 
     [Fact]
     public void Snapshot_TracksLastAndLongest()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
         engine.Process(Frame(10, new PluginTiming("P", 5, 2)));
         engine.Process(Frame(10, new PluginTiming("P", 3, 4)));
 
@@ -194,7 +194,7 @@ public class EngineStallTests
     [Fact]
     public void ThresholdsCanChangeAtRuntime()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
         engine.Thresholds = new Thresholds(StallMs: 50);
 
         Assert.Empty(engine.Process(Frame(10, new PluginTiming("P", 30, 0))));
@@ -203,7 +203,7 @@ public class EngineStallTests
     [Fact]
     public void RepeatedStall_IsCoalescedWithinOneSecond()
     {
-        var engine = new Engine(new Thresholds(StallMs: 20), "Culprit");
+        var engine = new Engine(new Thresholds(StallMs: 20));
 
         var incidents = new List<Incident>();
         for (var i = 0; i < 3; i++)
@@ -218,7 +218,7 @@ public class EngineStallTests
     [Fact]
     public void StallAfterOneSecond_FiresAgain()
     {
-        var engine = new Engine(new Thresholds(StallMs: 20), "Culprit");
+        var engine = new Engine(new Thresholds(StallMs: 20));
 
         var incidents = new List<Incident>();
         for (var i = 0; i < 3; i++)
@@ -235,7 +235,7 @@ public class EngineStallTests
     [Fact]
     public void BiggerStallInTheSameSecond_IsRecordedToo()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         engine.Process(new FrameSample(T0, 60, [new PluginTiming("A", 56, 0)], 0));
         var incident = Assert.Single(engine.Process(new FrameSample(T0.AddMilliseconds(240), 240, [new PluginTiming("A", 234, 0)], 0)));
@@ -246,7 +246,7 @@ public class EngineStallTests
     [Fact]
     public void SmallerStallInTheSameSecond_StaysPartOfTheBurst()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         engine.Process(new FrameSample(T0, 240, [new PluginTiming("A", 234, 0)], 0));
 
@@ -256,7 +256,7 @@ public class EngineStallTests
     [Fact]
     public void DrawAndUpdateTogetherOverTheLimit_IsAStall()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incident = Assert.Single(engine.Process(Frame(106.6, new PluginTiming("A", 21.8, 27.7))));
 
@@ -269,7 +269,7 @@ public class EngineStallTests
     [Fact]
     public void DrawOverTheLimit_IsNotAlsoCountedAsCombined()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incident = Assert.Single(engine.Process(Frame(80, new PluginTiming("A", 50, 10))));
 

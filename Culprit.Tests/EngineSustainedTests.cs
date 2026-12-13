@@ -26,7 +26,7 @@ public class EngineSustainedTests
     [Fact]
     public void SteadyDrainAboveLimit_ProducesOneSustainedPerWindow()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incidents = Run(engine, "Drain", 2, 1.1, 5.1, T0);
 
@@ -41,7 +41,7 @@ public class EngineSustainedTests
     [Fact]
     public void SteadyDrainBelowLimit_ProducesNothing()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incidents = Run(engine, "Ok", 1, 1, 11, T0);
 
@@ -51,7 +51,7 @@ public class EngineSustainedTests
     [Fact]
     public void ExactlyAtLimit_ProducesNothing()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incidents = Run(engine, "Edge", 3, 0, 11, T0);
 
@@ -61,7 +61,7 @@ public class EngineSustainedTests
     [Fact]
     public void SingleSpike_DoesNotTriggerSustained()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
         // 19 ms once (under the 20 ms stall limit), then quiet for the rest of the window.
         engine.Process(new FrameSample(T0, 16, [new PluginTiming("Spiky", 19, 0)], 0));
 
@@ -73,7 +73,7 @@ public class EngineSustainedTests
     [Fact]
     public void TwoWindows_ProduceTwoSustainedIncidents()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incidents = Run(engine, "Drain", 4, 0, 10.2, T0);
 
@@ -83,7 +83,7 @@ public class EngineSustainedTests
     [Fact]
     public void CurrentAverage_ReflectsTheOpenWindow()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
         engine.Process(new FrameSample(T0, 16, [new PluginTiming("P", 2, 2)], 0));
         engine.Process(new FrameSample(T0.AddMilliseconds(16), 16, [new PluginTiming("P", 4, 4)], 0));
 
@@ -93,7 +93,7 @@ public class EngineSustainedTests
     [Fact]
     public void WindowLengthFollowsThresholds()
     {
-        var engine = new Engine(new Thresholds(SustainedWindowSeconds: 2), "Culprit");
+        var engine = new Engine(new Thresholds(SustainedWindowSeconds: 2));
 
         var incidents = Run(engine, "Drain", 4, 0, 2.1, T0);
 
@@ -103,7 +103,7 @@ public class EngineSustainedTests
     [Fact]
     public void WindowSpanningAGap_IsAbandonedNotReported()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var before = Run(engine, "Gappy", 4, 0, 1, T0);
         // No samples fed for 12 seconds: suppression or pause without calling Process.
@@ -116,7 +116,7 @@ public class EngineSustainedTests
     [Fact]
     public void WindowResumesAfterGap()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var before = Run(engine, "Gappy", 4, 0, 1, T0);
         var after = Run(engine, "Gappy", 4, 0, 5.1, T0.AddSeconds(13));
@@ -128,7 +128,7 @@ public class EngineSustainedTests
     [Fact]
     public void HugeStallFrame_DoesNotEchoAsSustained()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
         var initial = engine.Process(new FrameSample(T0, 16, [new PluginTiming("Heavy", 600, 0)], 0));
 
         var incidents = initial.Concat(Run(engine, "Heavy", 0.1, 0, 5.2, T0.AddMilliseconds(17))).ToList();
@@ -140,7 +140,7 @@ public class EngineSustainedTests
     [Fact]
     public void StallFrame_StillUpdatesLastAndLongest()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
         engine.Process(new FrameSample(T0, 16, [new PluginTiming("Heavy", 600, 0)], 0));
 
         Assert.Equal(600, engine.Snapshot("Heavy")!.LongestDrawMs);
@@ -150,7 +150,7 @@ public class EngineSustainedTests
     [Fact]
     public void SteadyDrainBelowStall_StillCountsTowardSustained()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incidents = Run(engine, "Drain", 15, 0, 5.1, T0);
 

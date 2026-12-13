@@ -15,7 +15,7 @@ public class EngineErrorAndSuppressionTests
     [Fact]
     public void FifthErrorInWindow_ProducesErrorsIncident()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         for (var i = 0; i < 4; i++)
         {
@@ -35,7 +35,7 @@ public class EngineErrorAndSuppressionTests
     [Fact]
     public void ErrorsOutsideWindow_DoNotCount()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
         for (var i = 0; i < 4; i++)
         {
             engine.Process(Err("Slow", i));
@@ -49,7 +49,7 @@ public class EngineErrorAndSuppressionTests
     [Fact]
     public void AfterAnErrorsIncident_NoSecondIncidentWithinTheWindow()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
         for (var i = 0; i < 5; i++)
         {
             engine.Process(Err("Thrower", i));
@@ -61,7 +61,7 @@ public class EngineErrorAndSuppressionTests
     [Fact]
     public void AfterTheErrorWindow_ErrorsIncidentFiresAgain()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
         for (var i = 0; i < 5; i++)
         {
             Assert.Equal(i == 4, engine.Process(Err("Thrower", i)) is not null);
@@ -82,7 +82,7 @@ public class EngineErrorAndSuppressionTests
     [Fact]
     public void ChronicOffender_ErrorsIncidentIntervalDoublesEachTime()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
         var fired = new List<Incident>();
 
         for (var i = 0; fired.Count < 9; i++)
@@ -111,7 +111,7 @@ public class EngineErrorAndSuppressionTests
     [Fact]
     public void ChronicOffender_ResetsBackoffAfterAQuietHour()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         for (var i = 0; i <= 64; i++)
         {
@@ -152,7 +152,7 @@ public class EngineErrorAndSuppressionTests
     [Fact]
     public void UnattributedError_IsDropped()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
         for (var i = 0; i < 10; i++)
         {
             Assert.Null(engine.Process(Err(null, i)));
@@ -162,7 +162,7 @@ public class EngineErrorAndSuppressionTests
     [Fact]
     public void Hitch_BecomesStall()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incident = engine.Process(new HitchEvent(T0, "Heavy", 123.4, 100, "Draw"));
 
@@ -177,7 +177,7 @@ public class EngineErrorAndSuppressionTests
     [Fact]
     public void UnattributedHitch_BecomesUnattributedStall()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
 
         var incident = engine.Process(new HitchEvent(T0, null, 80, 50, "Frame"));
 
@@ -189,7 +189,7 @@ public class EngineErrorAndSuppressionTests
     [Fact]
     public void Suppressed_ProducesNothingAndDoesNotFeedWindows()
     {
-        var engine = new Engine(new Thresholds(), "Culprit") { Suppressed = true };
+        var engine = new Engine(new Thresholds()) { Suppressed = true };
 
         Assert.Empty(engine.Process(new FrameSample(T0, 500, [new PluginTiming("P", 400, 0)], 0)));
         Assert.Null(engine.Process(Err("P")));
@@ -200,7 +200,7 @@ public class EngineErrorAndSuppressionTests
     [Fact]
     public void Paused_ProducesNothing()
     {
-        var engine = new Engine(new Thresholds(), "Culprit") { Paused = true };
+        var engine = new Engine(new Thresholds()) { Paused = true };
 
         Assert.Empty(engine.Process(new FrameSample(T0, 500, [new PluginTiming("P", 400, 0)], 0)));
         Assert.Null(engine.Process(Err("P")));
@@ -214,7 +214,7 @@ public class EngineErrorAndSuppressionTests
     [Fact]
     public void IgnoredPlugin_ProducesNothing()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
         engine.Ignored.Add("noisy");
 
         Assert.Empty(engine.Process(new FrameSample(T0, 10, [new PluginTiming("Noisy", 400, 0)], 0)));
@@ -229,7 +229,7 @@ public class EngineErrorAndSuppressionTests
     [Fact]
     public void Reset_ForgetsWindows()
     {
-        var engine = new Engine(new Thresholds(), "Culprit");
+        var engine = new Engine(new Thresholds());
         engine.Process(new FrameSample(T0, 10, [new PluginTiming("P", 5, 5)], 0));
         for (var i = 0; i < 4; i++)
         {
