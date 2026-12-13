@@ -109,6 +109,14 @@ internal static class Theme
             ImGui.SetTooltip(hint);
     }
 
+    public static bool ResetOnRightClick<T>(ref T value, T defaultValue)
+    {
+        if (!ImGui.IsItemClicked(ImGuiMouseButton.Right))
+            return false;
+        value = defaultValue;
+        return true;
+    }
+
     public static void Bar(float fraction, Vector4 color)
     {
         var size = new Vector2(ImGui.GetContentRegionAvail().X, 4 * ImGuiHelpers.GlobalScale);

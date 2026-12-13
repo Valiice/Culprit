@@ -7,27 +7,43 @@ namespace Culprit;
 
 public class Configuration : IPluginConfiguration
 {
+    public const double DefaultStallMs = 40;
+
+    public const double DefaultSustainedMs = 3;
+
+    public const double DefaultSustainedWindowSeconds = 5;
+
+    public const int DefaultErrorCount = 5;
+
+    public const double DefaultErrorWindowSeconds = 60;
+
+    public const double DefaultUnattributedMs = 100;
+
+    public const double DefaultCooldownMinutes = 5;
+
+    public const double DefaultRepeatWindowMinutes = 10;
+
     public int Version { get; set; } = 2;
 
-    public double StallMs { get; set; } = 40;
+    public double StallMs { get; set; } = DefaultStallMs;
 
-    public double SustainedMs { get; set; } = 3;
+    public double SustainedMs { get; set; } = DefaultSustainedMs;
 
-    public double SustainedWindowSeconds { get; set; } = 5;
+    public double SustainedWindowSeconds { get; set; } = DefaultSustainedWindowSeconds;
 
-    public int ErrorCount { get; set; } = 5;
+    public int ErrorCount { get; set; } = DefaultErrorCount;
 
-    public double ErrorWindowSeconds { get; set; } = 60;
+    public double ErrorWindowSeconds { get; set; } = DefaultErrorWindowSeconds;
 
-    public double UnattributedMs { get; set; } = 100;
+    public double UnattributedMs { get; set; } = DefaultUnattributedMs;
 
-    public double CooldownMinutes { get; set; } = 5;
+    public double CooldownMinutes { get; set; } = DefaultCooldownMinutes;
 
     public bool NotifyUnattributed { get; set; } = false;
 
     public bool WarnOnFirstIncident { get; set; } = false;
 
-    public double RepeatWindowMinutes { get; set; } = 10;
+    public double RepeatWindowMinutes { get; set; } = DefaultRepeatWindowMinutes;
 
     public bool Muted { get; set; } = false;
 

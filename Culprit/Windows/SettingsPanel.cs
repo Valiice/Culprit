@@ -38,104 +38,55 @@ internal sealed class SettingsPanel
         ImGui.TextColored(Theme.Muted, "DETECTION");
 
         var stallMs = this.config.StallMs;
-        if (SliderDouble("Stall (ms in one frame)", ref stallMs, 5, 500, "%.0f"))
+        if (Slider("Stall (ms in one frame)", ref stallMs, 5, 500, "%.0f", Configuration.DefaultStallMs, "Warn when one plugin takes longer than this in a single frame.\nAt 60 FPS a whole frame is about 16 ms, so 40 ms is a hitch you can see.", ref changed))
         {
             this.config.StallMs = stallMs;
             applied = true;
         }
 
-        Tooltip("Warn when one plugin takes longer than this in a single frame.\nAt 60 FPS a whole frame is about 16 ms, so 40 ms is a hitch you can see.");
-
-        if (ImGui.IsItemDeactivatedAfterEdit())
-        {
-            changed = true;
-        }
-
         var sustainedMs = this.config.SustainedMs;
-        if (SliderDouble("Sustained (ms per frame average)", ref sustainedMs, 0.5, 50, "%.1f"))
+        if (Slider("Sustained (ms per frame average)", ref sustainedMs, 0.5, 50, "%.1f", Configuration.DefaultSustainedMs, "Warn when a plugin costs this much every frame on average.\nSmall costs add up: 3 ms every frame is a fifth of a frame at 60 FPS.", ref changed))
         {
             this.config.SustainedMs = sustainedMs;
             applied = true;
         }
 
-        Tooltip("Warn when a plugin costs this much every frame on average.\nSmall costs add up: 3 ms every frame is a fifth of a frame at 60 FPS.");
-
-        if (ImGui.IsItemDeactivatedAfterEdit())
-        {
-            changed = true;
-        }
-
         var sustainedWindow = this.config.SustainedWindowSeconds;
-        if (SliderDouble("Sustained window (s)", ref sustainedWindow, 1, 60, "%.0f"))
+        if (Slider("Sustained window (s)", ref sustainedWindow, 1, 60, "%.0f", Configuration.DefaultSustainedWindowSeconds, "How many seconds the sustained average covers.", ref changed))
         {
             this.config.SustainedWindowSeconds = sustainedWindow;
             applied = true;
         }
 
-        Tooltip("How many seconds the sustained average covers.");
-
-        if (ImGui.IsItemDeactivatedAfterEdit())
-        {
-            changed = true;
-        }
-
         var errorCount = this.config.ErrorCount;
-        if (SliderInt("Errors before warning", ref errorCount, 1, 100))
+        if (Slider("Errors before warning", ref errorCount, 1, 100, Configuration.DefaultErrorCount, "Warn when a plugin writes this many errors to the Dalamud log within the error window.", ref changed))
         {
             this.config.ErrorCount = errorCount;
             applied = true;
         }
 
-        Tooltip("Warn when a plugin writes this many errors to the Dalamud log within the error window.");
-
-        if (ImGui.IsItemDeactivatedAfterEdit())
-        {
-            changed = true;
-        }
-
         var errorWindow = this.config.ErrorWindowSeconds;
-        if (SliderDouble("Error window (s)", ref errorWindow, 5, 600, "%.0f"))
+        if (Slider("Error window (s)", ref errorWindow, 5, 600, "%.0f", Configuration.DefaultErrorWindowSeconds, "How many seconds the error count covers.", ref changed))
         {
             this.config.ErrorWindowSeconds = errorWindow;
             applied = true;
         }
 
-        Tooltip("How many seconds the error count covers.");
-
-        if (ImGui.IsItemDeactivatedAfterEdit())
-        {
-            changed = true;
-        }
-
         var unattributedMs = this.config.UnattributedMs;
-        if (SliderDouble("Slow frame, no plugin (ms)", ref unattributedMs, 20, 1000, "%.0f"))
+        if (Slider("Slow frame, no plugin (ms)", ref unattributedMs, 20, 1000, "%.0f", Configuration.DefaultUnattributedMs, "Record any frame this long, even when no single plugin was over the stall limit.\nThese are usually loading screens, the game itself, or a memory cleanup.", ref changed))
         {
             this.config.UnattributedMs = unattributedMs;
             applied = true;
-        }
-
-        Tooltip("Record any frame this long, even when no single plugin was over the stall limit.\nThese are usually loading screens, the game itself, or a memory cleanup.");
-
-        if (ImGui.IsItemDeactivatedAfterEdit())
-        {
-            changed = true;
         }
 
         ImGui.Spacing();
         ImGui.TextColored(Theme.Muted, "ALERTS");
 
         var cooldown = this.config.CooldownMinutes;
-        if (SliderDouble("Pop-up cooldown (min)", ref cooldown, 0.1, 60, "%.1f"))
+        if (Slider("Pop-up cooldown (min)", ref cooldown, 0.1, 60, "%.1f", Configuration.DefaultCooldownMinutes, "After a pop-up about a plugin, wait this long before another pop-up about the same plugin and problem.", ref changed))
         {
             this.config.CooldownMinutes = cooldown;
             applied = true;
-        }
-
-        Tooltip("After a pop-up about a plugin, wait this long before another pop-up about the same plugin and problem.");
-
-        if (ImGui.IsItemDeactivatedAfterEdit())
-        {
-            changed = true;
         }
 
         var warnOnFirstIncident = this.config.WarnOnFirstIncident;
@@ -150,17 +101,10 @@ internal sealed class SettingsPanel
         if (!warnOnFirstIncident)
         {
             var repeatWindow = this.config.RepeatWindowMinutes;
-            if (SliderDouble("Repeat window (min)", ref repeatWindow, 1, 120, "%.0f"))
+            if (Slider("Repeat window (min)", ref repeatWindow, 1, 120, "%.0f", Configuration.DefaultRepeatWindowMinutes, "How close together the two incidents must be to get a pop-up.", ref changed))
             {
                 this.config.RepeatWindowMinutes = repeatWindow;
                 applied = true;
-            }
-
-            Tooltip("How close together the two incidents must be to get a pop-up.");
-
-            if (ImGui.IsItemDeactivatedAfterEdit())
-            {
-                changed = true;
             }
         }
 
@@ -247,28 +191,40 @@ internal sealed class SettingsPanel
         }
     }
 
-    private static bool SliderDouble(string label, ref double value, double min, double max, string format)
+    private static bool Slider(string label, ref double value, double min, double max, string format, double defaultValue, string hint, ref bool changed)
     {
         var f = (float)value;
-        if (ImGui.SliderFloat(label, ref f, (float)min, (float)max, format))
+        var moved = ImGui.SliderFloat(label, ref f, (float)min, (float)max, format);
+        if (moved)
         {
             value = f;
-            return true;
         }
 
-        return false;
+        var reset = Theme.ResetOnRightClick(ref value, defaultValue);
+        changed |= reset || ImGui.IsItemDeactivatedAfterEdit();
+        SliderTooltip(hint);
+        return moved || reset;
     }
 
-    private static bool SliderInt(string label, ref int value, int min, int max)
+    private static bool Slider(string label, ref int value, int min, int max, int defaultValue, string hint, ref bool changed)
     {
-        var v = value;
-        if (ImGui.SliderInt(label, ref v, min, max))
+        var moved = ImGui.SliderInt(label, ref value, min, max);
+        var reset = Theme.ResetOnRightClick(ref value, defaultValue);
+        changed |= reset || ImGui.IsItemDeactivatedAfterEdit();
+        SliderTooltip(hint);
+        return moved || reset;
+    }
+
+    private static void SliderTooltip(string hint)
+    {
+        if (!ImGui.IsItemHovered())
         {
-            value = v;
-            return true;
+            return;
         }
 
-        return false;
+        using var tooltip = ImRaii.Tooltip();
+        ImGui.TextUnformatted(hint);
+        ImGui.TextColored(Theme.Muted, "Right-click to reset to the default.");
     }
 
     private static void Tooltip(string text)
