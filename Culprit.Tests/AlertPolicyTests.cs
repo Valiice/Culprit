@@ -169,6 +169,29 @@ public class AlertPolicyTests
     }
 
     [Fact]
+    public void SecondStrike_InTheSameBurstIsNotNotified()
+    {
+        var policy = new AlertPolicy(Defaults with { WarnOnFirstIncident = false });
+        policy.Decide(Stall("A"), T0);
+
+        Assert.False(policy.Decide(Stall("A", 3), T0.AddSeconds(3)).Notify);
+    }
+
+    [Fact]
+    public void SecondStrike_TenSecondsAfterTheFirstNotifiesEvenWithinABurst()
+    {
+        var policy = new AlertPolicy(Defaults with { WarnOnFirstIncident = false });
+        policy.Decide(Stall("A"), T0);
+        policy.Decide(Stall("A", 4), T0.AddSeconds(4));
+        policy.Decide(Stall("A", 8), T0.AddSeconds(8));
+
+        var d = policy.Decide(Stall("A", 12), T0.AddSeconds(12));
+
+        Assert.True(d.Notify);
+        Assert.Equal(3, d.SuppressedSinceLast);
+    }
+
+    [Fact]
     public void SecondStrike_ErrorsNotifyOnFirstOccurrenceEvenWithFlagFalse()
     {
         var policy = new AlertPolicy(Defaults with { WarnOnFirstIncident = false, RepeatWindow = TimeSpan.FromMinutes(10) });

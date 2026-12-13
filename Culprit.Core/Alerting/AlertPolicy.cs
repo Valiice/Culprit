@@ -7,8 +7,9 @@ namespace Culprit.Core.Alerting;
 /// during a cooldown are counted and reported on the next toast so a chronic offender reads as
 /// chronic instead of as a stream of identical messages. For Stall and Sustained, when
 /// WarnOnFirstIncident is off, a second strike is required: an incident only notifies if the
-/// same (plugin, rule) had a previous incident within RepeatWindow, so a one-off cost such as a
-/// plugin opening a window for the first time stays quiet. Errors and UnattributedStall are
+/// same (plugin, rule) had a previous incident within RepeatWindow and the run of incidents started
+/// at least MinStrikeGap ago, so a one-off cost such as a plugin opening a window for the first
+/// time stays quiet even when it stalls several frames in a row. Errors and UnattributedStall are
 /// unaffected, since Errors already needs several events and unattributed has its own toggle.
 /// The cooldown itself backs off for a chronic offender: it doubles after each toast for the
 /// same (plugin, rule) while incidents keep arriving, starting at Settings.Cooldown and capped
@@ -20,6 +21,8 @@ public sealed class AlertPolicy(AlertSettings settings)
 {
     /// <summary>Cap on the per-(plugin, rule) cooldown backoff (60 minutes).</summary>
     private static readonly TimeSpan MaxCooldown = TimeSpan.FromMinutes(60);
+
+    private static readonly TimeSpan MinStrikeGap = TimeSpan.FromSeconds(10);
 
     private readonly Dictionary<(string Plugin, IncidentRule Rule), State> states = [];
 
@@ -34,9 +37,15 @@ public sealed class AlertPolicy(AlertSettings settings)
             this.states[key] = state;
         }
 
+        var repeating = state.LastIncidentAt is { } lastIncident && now - lastIncident <= this.Settings.RepeatWindow;
+        if (!repeating)
+        {
+            state.RunStartedAt = now;
+        }
+
         var struckTwice = this.Settings.WarnOnFirstIncident
                            || (incident.Rule != IncidentRule.Stall && incident.Rule != IncidentRule.Sustained)
-                           || (state.LastIncidentAt is { } lastIncident && now - lastIncident <= this.Settings.RepeatWindow);
+                           || (repeating && now - state.RunStartedAt >= MinStrikeGap);
 
         var previousIncidentAt = state.LastIncidentAt;
         state.LastIncidentAt = now;
@@ -78,6 +87,7 @@ public sealed class AlertPolicy(AlertSettings settings)
     {
         public DateTime? LastNotified;
         public DateTime? LastIncidentAt;
+        public DateTime RunStartedAt;
         public int Suppressed;
         public TimeSpan Cooldown;
     }
