@@ -5,6 +5,7 @@
 [![GitHub License](https://img.shields.io/github/license/Valiice/Culprit?style=flat-square&color=orange)](LICENSE.md)
 [![GitHub Issues](https://img.shields.io/github/issues/Valiice/Culprit?style=flat-square)](https://github.com/Valiice/Culprit/issues)
 [![Download Latest Zip](https://img.shields.io/badge/Download-Latest%20Zip-blue?style=flat-square)](https://github.com/Valiice/Culprit/releases/latest/download/Culprit.zip)
+[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/ZAsNMsjfpV)
 
 Finds the plugin behind your stutter.
 
