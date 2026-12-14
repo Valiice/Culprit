@@ -62,6 +62,12 @@ Turning on Dalamud's update-time tracking has one side effect on other plugins: 
 
 Nothing leaves your machine. Culprit reads other plugins' timing numbers and error messages, never their data.
 
+## Help and support
+
+Questions, bug reports and ideas are welcome on Discord: [join Vali's Plugins](https://discord.gg/ZAsNMsjfpV).
+
+The plugin is free and stays free. If you want to say thanks, you can [buy me a coffee on Ko-fi](https://ko-fi.com/valiice). A donation is only a thank-you and buys nothing extra.
+
 ## License & Copyright
 
 Copyright © 2026 Valiice
