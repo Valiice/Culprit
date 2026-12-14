@@ -135,6 +135,13 @@ internal sealed class SettingsPanel
 
         Tooltip(TraceHint);
 
+        var showLinks = this.config.ShowHeaderLinks;
+        if (ImGui.Checkbox("Show Support and Discord buttons", ref showLinks))
+        {
+            this.config.ShowHeaderLinks = showLinks;
+            changed = true;
+        }
+
         var developerModeChanged = false;
         if (Services.PluginInterface.IsDev)
         {

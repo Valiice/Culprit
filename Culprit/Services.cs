@@ -17,4 +17,5 @@ public class Services
     [PluginService] public static IChatGui ChatGui { get; private set; } = null!;
     [PluginService] public static IGameConfig GameConfig { get; private set; } = null!;
     [PluginService] public static IReliableFileStorage ReliableFileStorage { get; private set; } = null!;
+    [PluginService] public static ITextureProvider TextureProvider { get; private set; } = null!;
 }

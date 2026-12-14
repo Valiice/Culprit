@@ -1,3 +1,4 @@
+using Culprit.Core;
 using Culprit.Probes;
 using Culprit.Windows;
 using Dalamud.Game.Command;
@@ -21,6 +22,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ReportBuilder? reports;
     private readonly DevLoop? devLoop;
     private readonly MainWindow? mainWindow;
+    private readonly ChangelogWindow? changelogWindow;
+    private readonly DevBridge? devBridge;
 
     public Plugin(IDalamudPluginInterface pluginInterface)
     {
@@ -46,8 +49,27 @@ public sealed class Plugin : IDalamudPlugin
             this.devLoop = new DevLoop(this.config, this.sampler, this.reports, this.roster);
             this.devLoop.SetEnabled(this.config.DeveloperMode);
 
+            var current = typeof(Plugin).Assembly.GetName().Version ?? new Version();
+            var all = LoadChangelog();
+            // Dev builds keep the csproj version, so notes for the next release would otherwise be hidden.
+            var releases = pluginInterface.IsDev ? all : Changelog.Shipped(all, current);
+            var seenUpTo = releases.Select(r => r.Version).Append(current).Max()!;
+            var changelog = new ChangelogWindow(releases, this.config, () => MarkSeen(this.config, seenUpTo));
+            this.changelogWindow = changelog;
             this.mainWindow = new MainWindow(this.config, this.sampler, this.roster, this.reports, this.devLoop);
             this.windowSystem.AddWindow(this.mainWindow);
+            this.windowSystem.AddWindow(changelog);
+
+            var unseen = Changelog.Unseen(releases, this.config.LastSeenVersion, freshInstall: pluginInterface.Reason == PluginLoadReason.Installer);
+            Diagnostics.Event($"changelog: last seen {this.config.LastSeenVersion ?? "none"}, running {current}, {releases.Count} releases, {unseen.Count} unseen, load reason {pluginInterface.Reason}");
+            if (unseen.Count > 0)
+            {
+                changelog.Show(unseen);
+            }
+            else
+            {
+                MarkSeen(this.config, seenUpTo);
+            }
 
             pluginInterface.UiBuilder.Draw += this.windowSystem.Draw;
             pluginInterface.UiBuilder.OpenConfigUi += this.OpenMain;
@@ -57,6 +79,22 @@ public sealed class Plugin : IDalamudPlugin
             {
                 HelpMessage = "Open Culprit. \"/culprit pause\" and \"/culprit resume\" toggle detection, \"/culprit reset\" clears counters, \"/culprit report\" saves a text report you can share.",
             });
+
+            this.devBridge = new DevBridge(
+                "Culprit",
+                this.DevState,
+                new Dictionary<string, Action>
+                {
+                    ["open"] = this.OpenMain,
+                    ["close"] = () => this.mainWindow.IsOpen = false,
+                    ["trace-on"] = () => Diagnostics.Enabled = true,
+                    ["trace-off"] = () => Diagnostics.Enabled = false,
+                    ["reset"] = this.sampler.Reset,
+                    ["report"] = this.SaveReport,
+                    ["changelog"] = () => changelog.Show([]),
+                    ["close-changelog"] = () => changelog.IsOpen = false,
+                    ["discord-reset"] = () => this.config.DiscordNoticeDismissed = false,
+                });
 
             foreach (var status in this.sampler.ProbeStatuses)
             {
@@ -86,6 +124,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void Teardown()
     {
+        Guard(() => this.devBridge?.Dispose(), "dev bridge");
         Guard(() => Services.CommandManager.RemoveHandler(CommandName), "command handler");
         Guard(
             () =>
@@ -168,6 +207,48 @@ public sealed class Plugin : IDalamudPlugin
             Services.Log.Error(e, "Culprit could not save the report");
             Services.ChatGui.PrintError($"[Culprit] Could not save the report: {e.Message}");
         }
+    }
+
+    private object DevState() => new
+    {
+        windowOpen = this.mainWindow?.IsOpen ?? false,
+        changelogOpen = this.changelogWindow?.IsOpen ?? false,
+        lastSeen = this.config.LastSeenVersion,
+        discordDismissed = this.config.DiscordNoticeDismissed,
+        showHeaderLinks = this.config.ShowHeaderLinks,
+        trace = Diagnostics.Enabled,
+        paused = this.sampler!.Paused,
+        reducedMode = this.sampler.ReducedMode,
+        devLoop = this.devLoop?.Enabled ?? false,
+        probes = this.sampler.ProbeStatuses,
+        warnings = this.sampler.TrackingWarnings,
+        incidents = this.sampler.Store.Count,
+        recent = this.sampler.Store.NewestFirst().Take(20),
+    };
+
+    private static IReadOnlyList<Release> LoadChangelog()
+    {
+        using var stream = typeof(Plugin).Assembly.GetManifestResourceStream("CHANGELOG.md");
+        if (stream is null)
+        {
+            return [];
+        }
+
+        using var reader = new StreamReader(stream);
+        return Changelog.Parse(reader.ReadToEnd());
+    }
+
+    private static void MarkSeen(Configuration config, Version seen)
+    {
+        var version = seen.ToString();
+        if (config.LastSeenVersion == version)
+        {
+            return;
+        }
+
+        config.LastSeenVersion = version;
+        config.Save();
+        Diagnostics.Event($"changelog seen up to {version}");
     }
 
     private void OpenMain()

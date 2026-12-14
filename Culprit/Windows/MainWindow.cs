@@ -14,6 +14,7 @@ internal sealed class MainWindow : Window
     private const string Title = "CULPRIT";
     private const long StatusRefreshMs = 1000;
 
+    private readonly Configuration config;
     private readonly Sampler sampler;
     private readonly Roster roster;
     private readonly LiveView liveView;
@@ -30,6 +31,7 @@ internal sealed class MainWindow : Window
         this.Size = DefaultSize;
         this.SizeCondition = ImGuiCond.FirstUseEver;
         this.SizeConstraints = new WindowSizeConstraints { MinimumSize = MinimumSize, MaximumSize = new Vector2(float.MaxValue) };
+        this.config = config;
         this.sampler = sampler;
         this.roster = roster;
         this.liveView = new LiveView(config, sampler, reports);
@@ -44,7 +46,7 @@ internal sealed class MainWindow : Window
     public override void Draw()
     {
         var open = this.IsOpen;
-        if (Theme.Header(Title, ref open, "Hide. /culprit brings it back."))
+        if (Theme.Header(Title, ref open, "Hide. /culprit brings it back.", this.config.ShowHeaderLinks))
         {
             this.showSettings = !this.showSettings;
         }
@@ -61,6 +63,17 @@ internal sealed class MainWindow : Window
         {
             this.settingsPanel.Draw();
             ImGui.Spacing();
+        }
+
+        if (!this.config.DiscordNoticeDismissed)
+        {
+            DiscordNotice.Draw(
+                this.config,
+                "We now have a Discord!",
+                "Help, ideas and release news for all of Vali's plugins.",
+                "Join",
+                ImGui.GetContentRegionAvail().X,
+                markNew: false);
         }
 
         this.DrawStatus();

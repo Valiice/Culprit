@@ -8,4 +8,9 @@
   <ItemGroup>
     <ProjectReference Include="..\Culprit.Core\Culprit.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
+    <EmbeddedResource Include="discord.png" LogicalName="discord.png" />
+  </ItemGroup>
+
 </Project>

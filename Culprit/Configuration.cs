@@ -55,6 +55,12 @@ public class Configuration : IPluginConfiguration
 
     public List<string> IgnoredPlugins { get; set; } = [];
 
+    public string? LastSeenVersion { get; set; }
+
+    public bool DiscordNoticeDismissed { get; set; }
+
+    public bool ShowHeaderLinks { get; set; } = true;
+
     public static Configuration Load(IDalamudPluginInterface pluginInterface)
     {
         Configuration config;
